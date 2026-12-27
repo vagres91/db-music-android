@@ -124,6 +124,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { Library.refresh() }
         lifecycleScope.launch { ComputerLink.connectIfSaved() }
         lifecycleScope.launch { Updater.check() }
+        Slsk.start()
     }
 
     override fun onStop() {

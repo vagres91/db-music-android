@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,7 +25,14 @@ import kotlinx.coroutines.launch
 
 /** What to do when the computer isn't connected to Soulseek (null = all good, or not known yet). */
 object AccountNote {
-    fun text(state: String): String? = when (state) {
+    fun text(state: String): String? = if (SongFinder.local) when (state) {
+        "signed_out" -> L("Sign in to Soulseek to download.")
+        "refused" -> Slsk.problem.ifEmpty { L("Soulseek refused the name or password.") }
+        "connecting" -> L("Connecting to Soulseek…")
+        "offline" -> L("Can't reach Soulseek. Check the internet; it keeps trying by itself.")
+        "elsewhere" -> L("This Soulseek name was opened in another app, so the phone was signed out.")
+        else -> null
+    } else when (state) {
         "signed_out", "refused" -> L("On the computer, open DotBase → Music → Downloads and sign in once.")
         "connecting" -> L("The computer is connecting…")
         "offline" -> L("The computer can't reach Soulseek. It keeps trying by itself.")
@@ -41,8 +49,8 @@ fun FindBox(query: String, have: Int) {
     var moreSongs by remember(text) { mutableStateOf(false) }
     var moreAlbums by remember(text) { mutableStateOf(false) }
     DisposableEffect(Unit) { SongFinder.appear(); onDispose { SongFinder.disappear() } }
-    LaunchedEffect(Unit) { if (ComputerLink.state == LinkState.Off && ComputerLink.hasSaved) ComputerLink.connect() }
-    val on = ComputerLink.state == LinkState.On
+    LaunchedEffect(Unit) { if (!SongFinder.local && ComputerLink.state == LinkState.Off && ComputerLink.hasSaved) ComputerLink.connect() }
+    val on = SongFinder.ready
     // A song that is already downloading shows as its download row, not again as a result.
     val songs = if (SongFinder.kind == FindKind.ALBUMS) emptyList() else SongFinder.found.filter { f -> SongFinder.downloads.none { it.origin == f.id || it.id == f.id } }
     val albums = if (SongFinder.kind == FindKind.SONGS) emptyList() else SongFinder.albums
@@ -50,13 +58,14 @@ fun FindBox(query: String, have: Int) {
     val artist = if (SongFinder.kind == FindKind.ALBUMS) emptyList() else SongFinder.artistSongs
     var moreArtist by remember(text) { mutableStateOf(false) }
     val message = when {
-        !on -> L("DotBase on your computer can download it. Connect to the computer first.")
+        !on -> L("The phone can download it from Soulseek. Sign in once, or connect to DotBase on your computer.")
         !asked -> if (have > 0) L("Look for “%s” to download.").format(text) else L("But you can download it.")
         SongFinder.error.isNotEmpty() -> SongFinder.error
         AccountNote.text(SongFinder.account) != null -> AccountNote.text(SongFinder.account)!!
         artist.isNotEmpty() -> (if (artist.size == 1) L("1 song found.") else L("%d songs found.").format(artist.size)) + " " +
             L("Tap Download on each one you want; they download one after another.")
-        SongFinder.current != null || SongFinder.currentAlbum.isNotEmpty() -> L("It downloads on the computer, then comes to this phone.")
+        SongFinder.current != null || SongFinder.currentAlbum.isNotEmpty() ->
+            if (SongFinder.local) L("It downloads to this phone.") else L("It downloads on the computer, then comes to this phone.")
         songs.isNotEmpty() || albums.isNotEmpty() -> if (SongFinder.searched) L("But you can download it. This is the best copy:") else L("Best copy so far, still looking…")
         !SongFinder.searched -> if (SongFinder.everything) L("Looking…") else L("Looking for lossless copies…")
         !SongFinder.everything && SongFinder.lossy > 0 -> L("Nobody has a lossless copy right now, but there are MP3s or similar files. Choose “Everything” to see them.")
@@ -158,7 +167,10 @@ fun FindBox(query: String, have: Int) {
         Segmented(FindKind.entries.map { it to it.title }, SongFinder.kind, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.chooseKind(it) }
         Segmented(listOf(false to L("Lossless only"), true to L("Everything, MP3 too")), SongFinder.everything, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.chooseEverything(it) }
         when {
-            !on -> PillButton(Icons.Rounded.Laptop, L("Connect to the computer"), true) { Nav.push(Route.Computer) }
+            !on -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillButton(Icons.Rounded.Download, L("Sign in to Soulseek"), true, Modifier.weight(1f)) { Nav.push(Route.Downloads) }
+                PillButton(Icons.Rounded.Laptop, L("Computer"), false, Modifier.weight(1f)) { Nav.push(Route.Computer) }
+            }
             !asked -> PillButton(Icons.Rounded.Download,
                 if (have > 0) L("Find more") else if (SongFinder.kind == FindKind.ALBUMS) L("Find this album") else L("Find it"),
                 have == 0, enabled = text.length >= 2) { SongFinder.find(text) }
@@ -211,7 +223,7 @@ fun DownloadRow(item: RemoteDownload) {
             if (item.loading) LinearProgressIndicator(progress = { item.progress.toFloat() }, Modifier.fillMaxWidth(), color = T.accent, trackColor = T.line)
         }
         Spacer(Modifier.width(6.dp))
-        if (song != null && !here) {
+        if (!SongFinder.local && song != null && !here) {
             if (ComputerLink.transfer == null) SmallAction(L("Get")) { Env.scope.launch { ComputerLink.download(listOf(song)) } }
         } else if (item.problem && item.others == 0) SmallAction(L("Retry")) { SongFinder.retry(item) }
         IconBtn(Icons.Rounded.Close, tint = T.muted, size = 16.dp, box = 34.dp) { SongFinder.remove(item) }
@@ -234,7 +246,7 @@ fun AlbumDownloadRow(songs: List<RemoteDownload>) {
     val waiting = remote.filter { !ComputerLink.onPhone(it) }
     val n = L("%d songs").format(songs.size)
     val status = if (all) {
-        if (onPhone.size == songs.size) L("%s, on this phone").format(n) else L("%s, on the computer").format(n)
+        if (SongFinder.local || onPhone.size == songs.size) L("%s, on this phone").format(n) else L("%s, on the computer").format(n)
     } else buildString {
         append(L("%d of %s").format(done, n))
         if (listing) append(" · " + L("Getting the list of songs…"))
@@ -254,7 +266,7 @@ fun AlbumDownloadRow(songs: List<RemoteDownload>) {
             IconBtn(Icons.Rounded.Close, tint = T.muted, size = 16.dp, box = 34.dp) { SongFinder.removeAlbum(name) }
         }
         Row(Modifier.padding(start = 52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (waiting.isNotEmpty() && ComputerLink.transfer == null) SmallAction(L("Get %d").format(waiting.size)) { Env.scope.launch { ComputerLink.download(waiting) } }
+            if (!SongFinder.local && waiting.isNotEmpty() && ComputerLink.transfer == null) SmallAction(L("Get %d").format(waiting.size)) { Env.scope.launch { ComputerLink.download(waiting) } }
             if (stuck) SmallAction(L("Retry")) { SongFinder.retryAlbum(name) }
             SmallAction(if (open) L("Hide songs") else L("Songs")) { Haptics.tap(); open = !open }
         }
@@ -273,7 +285,8 @@ fun DownloadsScreen() {
         PageTint()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomPad.current + 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item { Box(Modifier.padding(horizontal = 0.dp)) { NavBar() } }
-            item { PageTitle(L("COMPUTER"), L("Downloads"), L("Songs and albums from Soulseek")) }
+            item { PageTitle(if (SongFinder.local) L("THIS PHONE") else L("COMPUTER"), L("Downloads"), L("Songs and albums from Soulseek")) }
+            item { SoulseekCard() }
             item { SearchField(query, { query = it }, L("Find a song or an album to download…")) }
             if (query.isNotBlank()) item { FindBox(query, 0) }
             item {
@@ -287,6 +300,55 @@ fun DownloadsScreen() {
             items(SongFinder.groups, key = { it.firstOrNull()?.id ?: "" }) { g ->
                 val first = g.firstOrNull() ?: return@items
                 if (first.album.isEmpty()) DownloadRow(first) else AlbumDownloadRow(g)
+            }
+        }
+    }
+}
+
+/** The phone's own Soulseek account: with it the phone downloads by itself, without the computer. */
+@Composable
+fun SoulseekCard() {
+    var name by remember { mutableStateOf(Slsk.user) }
+    var pass by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var open by remember { mutableStateOf(!Slsk.enabled) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.panel).border(1.dp, T.line, RoundedCornerShape(14.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (Slsk.enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val on = Slsk.state == "online"
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (on) T.green else if (Slsk.state == "connecting") T.accent else T.red))
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(L("Soulseek on this phone"), style = dm(15f, W7), color = T.text)
+                    Text(Slsk.user + " · " + when (Slsk.state) {
+                        "online" -> L("Connected")
+                        "connecting" -> L("Connecting…")
+                        "refused" -> L("Refused")
+                        "elsewhere" -> L("Opened in another app")
+                        else -> L("Not connected")
+                    }, style = dm(12.5f), color = T.muted)
+                }
+                if (Slsk.state != "online" && Slsk.state != "connecting") SmallAction(L("Connect")) { Env.scope.launch { try { Slsk.handle(org.json.JSONObject().put("op", "connect")) } catch (_: Exception) {} } }
+                Spacer(Modifier.width(6.dp))
+                SmallAction(L("Sign out")) { Slsk.signOut(); name = ""; open = true }
+            }
+            if (Slsk.problem.isNotEmpty()) Text(Slsk.problem, style = dm(12.5f, W6), color = T.accent)
+            Text(L("The phone shares nothing and only reaches people whose port is open, so some songs may not come."), style = dm(12f), color = T.dim)
+        } else {
+            Text(L("Download on this phone, without the computer"), style = dm(15f, W7), color = T.text)
+            Text(L("Choose a Soulseek name and password. A new name is created the first time you sign in. Remember the password: it can't be reset."),
+                style = dm(12.5f), color = T.muted)
+            if (open) {
+                Field(L("Soulseek name"), L("Your name"), name, { name = it })
+                Field(L("Password"), L("Password"), pass, { pass = it }, secure = true, keyboard = androidx.compose.ui.text.input.KeyboardType.Password)
+                error?.let { Text(it, style = dm(12.5f, W6), color = T.accent) }
+                PillButton(Icons.AutoMirrored.Rounded.Login, L("Sign in to Soulseek"), true, enabled = name.isNotBlank() && pass.isNotEmpty()) {
+                    error = Slsk.signIn(name, pass)
+                    if (error == null) pass = ""
+                }
             }
         }
     }

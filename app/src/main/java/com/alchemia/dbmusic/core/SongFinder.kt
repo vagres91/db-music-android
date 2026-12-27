@@ -30,7 +30,7 @@ data class RemoteDownload(
 
     val text: String
         get() = when (status) {
-            "Finished" -> if (song == null) L("Downloaded, then moved or deleted") else L("On the computer")
+            "Finished" -> if (song == "phone") L("On this phone") else if (song == null) L("Downloaded, then moved or deleted") else L("On the computer")
             "Transferring" -> {
                 val rate = if (speed > 0) " · " + fmtBytes(speed) + "/s" else ""
                 L("%d%% of %s").format((progress * 100).toInt(), fmtBytes(size)) + rate
@@ -109,6 +109,12 @@ object SongFinder {
             return order.reversed().mapNotNull { by[it] }
         }
 
+    /** The phone downloads by itself (Soulseek account in Settings), or through DotBase on the computer. */
+    val local: Boolean get() = Slsk.enabled
+    val ready: Boolean get() = local || ComputerLink.state == LinkState.On
+
+    private suspend fun ask(request: JSONObject): Any? = if (local) Slsk.handle(request) else ComputerLink.nicotine(request)
+
     fun appear() { viewers++; start() }
     fun disappear() { viewers = maxOf(0, viewers - 1) }
 
@@ -130,7 +136,7 @@ object SongFinder {
         Haptics.medium()
         Env.scope.launch {
             try {
-                val answer = ComputerLink.nicotine(request)
+                val answer = ask(request)
                 if (album && answer is String && answer.isNotEmpty()) { picked = answer; wantedAlbums[answer] = 0 }
             } catch (e: Exception) { Library.say(e.message ?: "") }
             start()
@@ -141,7 +147,7 @@ object SongFinder {
         if (loop?.isActive == true) return
         loop = Env.scope.launch {
             while (viewers > 0 || wanted.isNotEmpty() || wantedAlbums.isNotEmpty()) {
-                if (ComputerLink.state != LinkState.On) break
+                if (!ready) break
                 step()
                 delay(1000)
             }
@@ -150,7 +156,7 @@ object SongFinder {
 
     private suspend fun step() {
         try {
-            val s = ComputerLink.nicotine(JSONObject().put("op", "state")) as? JSONObject ?: return
+            val s = ask(JSONObject().put("op", "state")) as? JSONObject ?: return
             account = s.optString("state")
             downloads = (s.optJSONArray("downloads")?.objects() ?: emptyList()).mapNotNull { parseDownload(it) }
             listing = s.optJSONArray("listing")?.strings()?.toSet() ?: emptySet()
@@ -165,13 +171,13 @@ object SongFinder {
         val q = query
         val s = search
         if (s == null) {
-            val id = (ComputerLink.nicotine(JSONObject().put("op", "search").put("text", q)) as? Number)?.toInt()
+            val id = (ask(JSONObject().put("op", "search").put("text", q)) as? Number)?.toInt()
             if (q == query) search = id
             return
         }
         val all = everything
         fresh = false
-        val r = ComputerLink.nicotine(JSONObject().put("op", "results").put("search", s).put("everything", all)) as? JSONObject ?: return
+        val r = ask(JSONObject().put("op", "results").put("search", s).put("everything", all)) as? JSONObject ?: return
         if (q != query || all != everything) return
         found = (r.optJSONArray("found")?.objects() ?: emptyList()).mapNotNull { parseSong(it) }
         albums = (r.optJSONArray("albums")?.objects() ?: emptyList()).mapNotNull { parseAlbum(it) }
@@ -182,6 +188,13 @@ object SongFinder {
     }
 
     private suspend fun copyFinished() {
+        if (local) {
+            // The songs are already on the phone.
+            val listed = downloads.map { it.origin }.toSet()
+            for (id in wanted.keys.toList()) if (id !in listed || downloads.any { it.origin == id && it.finished }) wanted.remove(id)
+            for (n in wantedAlbums.keys.toList()) if (downloads.none { it.album == n && !it.finished } && n !in listing) wantedAlbums.remove(n)
+            return
+        }
         val link = ComputerLink
         val listed = downloads.map { it.origin }.toSet()
         for ((id, missed) in wanted.toMap()) { if (id in listed) wanted[id] = 0 else if (missed < 5) wanted[id] = missed + 1 else wanted.remove(id) }
