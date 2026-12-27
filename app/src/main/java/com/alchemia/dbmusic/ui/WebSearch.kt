@@ -97,7 +97,6 @@ fun WebSearchScreen() {
                                 .setTitle(fileName)
                                 // Keep downloads inside DB Music's app-specific Music folder.
                                 .setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_MUSIC, fileName)
-                                .allowScanningByMediaScanner()
                             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                             manager.enqueue(request)
                             Toast.makeText(context, L("Download started") + " · DB Music/Music", Toast.LENGTH_SHORT).show()
