@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
             is Route.PlaylistDetail -> PlaylistDetailScreen(r.id)
             Route.Computer -> ComputerScreen()
             Route.Downloads -> DownloadsScreen()
+            Route.WebSearch -> WebSearchScreen()
             Route.Duplicates -> DuplicatesScreen()
             Route.Settings -> SettingsScreen()
             Route.Sound -> SoundScreen()
