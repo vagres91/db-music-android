@@ -156,6 +156,8 @@ object Library {
         return ContextCompat.checkSelfPermission(Env.ctx, p) == PackageManager.PERMISSION_GRANTED
     }
 
+    private const val META_VERSION = 2
+
     private class Found(val id: String, val size: Long, val mtime: Double, val uri: String?, val ms: MsMeta?)
     private class MsMeta(val title: String?, val artist: String?, val album: String?, val albumArtist: String?,
                          val year: Int, val track: Int, val duration: Long)
@@ -166,11 +168,13 @@ object Library {
         try {
             val found = withContext(Dispatchers.IO) { listAudio() }
             val old = byID
-            var changed = found.size != tracks.size
+            // Tags read by an older version are read again once (2: own ID3 reader, fixes garbled Turkish letters).
+            val reread = Env.prefs.getInt("metaVersion", 1) < META_VERSION
+            var changed = found.size != tracks.size || reread
             val next = withContext(Dispatchers.IO) {
                 found.map { f ->
                     val o = old[f.id]
-                    if (o != null && o.size == f.size && o.mtime == f.mtime && o.uri == f.uri) o
+                    if (!reread && o != null && o.size == f.size && o.mtime == f.mtime && o.uri == f.uri) o
                     else {
                         changed = true
                         val t = readMeta(f)
@@ -182,6 +186,7 @@ object Library {
                 applyTracks(next.sortedWith(compareBy(Natural) { it.title }))
                 write("library.json", JSONArray(tracks.map { it.toJson() }))
             }
+            if (reread) Env.prefs.edit().putInt("metaVersion", META_VERSION).apply()
         } finally {
             scannedOnce = true
             scanning = false
@@ -251,6 +256,15 @@ object Library {
         } finally {
             try { r.release() } catch (_: Exception) {}
         }
+        // MediaMetadataRetriever (and MediaStore) guess the charset of ISO-8859-1 ID3 tags and often
+        // pick a Chinese one, so the tag's own text wins: "Çok Mu Gördünüz" instead of "䵬k Mu G鍵d…".
+        if (file.extension.lowercase() in id3Exts) readId3(f)?.let { t ->
+            t.title?.let { title = it; gotTitle = true }
+            t.artist?.let { artist = it }
+            t.album?.let { album = it }
+            t.albumArtist?.let { albumArtist = it }
+            t.genre?.let { genre = cleanGenre(it) }
+        }
         f.ms?.let { ms ->
             if (!gotTitle && ms.title != null && ms.title != base) { title = ms.title; gotTitle = true }
             if (artist == unknownArtist) ms.artist?.let { artist = it }
@@ -281,6 +295,28 @@ object Library {
         return Track(f.id, title, artist, album, albumArtist, genre, year, trackNo, duration, hasArt, f.size, f.mtime,
             System.currentTimeMillis() / 1000.0, f.uri)
     }
+
+    private val id3Exts = setOf("mp3", "mp2", "aac", "wav", "aif", "aiff")
+
+    private fun readId3(f: Found): Id3.Tags? = Id3.read(
+        head = {
+            if (f.uri != null) Env.ctx.contentResolver.openInputStream(Uri.parse(f.uri)) else java.io.FileInputStream(f.id)
+        },
+        tail = {
+            val last = java.nio.ByteBuffer.allocate(128)
+            fun fill(ch: java.nio.channels.FileChannel) {
+                val n = ch.size()
+                if (n >= 128) ch.read(last, n - 128)
+            }
+            if (f.uri != null) {
+                val pfd = Env.ctx.contentResolver.openFileDescriptor(Uri.parse(f.uri), "r")
+                pfd?.use { fill(java.io.FileInputStream(it.fileDescriptor).channel) }
+            } else {
+                java.io.RandomAccessFile(f.id, "r").use { fill(it.channel) }
+            }
+            if (last.position() == 128) last.array() else null
+        },
+    )
 
     /** ID3 genres can come as "(17)" or "17". */
     private fun cleanGenre(g: String): String {

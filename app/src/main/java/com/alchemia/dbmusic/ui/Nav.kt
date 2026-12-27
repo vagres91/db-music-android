@@ -17,6 +17,7 @@ sealed interface Route {
     data class PlaylistDetail(val id: String) : Route
     data object Computer : Route
     data object Downloads : Route
+    data object WebSearch : Route
     data object Duplicates : Route
     data object Settings : Route
     data object Sound : Route

@@ -51,14 +51,19 @@ fun FindBox(query: String, have: Int) {
     DisposableEffect(Unit) { SongFinder.appear(); onDispose { SongFinder.disappear() } }
     LaunchedEffect(Unit) { if (!SongFinder.local && ComputerLink.state == LinkState.Off && ComputerLink.hasSaved) ComputerLink.connect() }
     val on = SongFinder.ready
-    val songs = if (SongFinder.kind == FindKind.ALBUMS) emptyList() else SongFinder.found
+    // A song that is already downloading shows as its download row, not again as a result.
+    val songs = if (SongFinder.kind == FindKind.ALBUMS) emptyList() else SongFinder.found.filter { f -> SongFinder.downloads.none { it.origin == f.id || it.id == f.id } }
     val albums = if (SongFinder.kind == FindKind.SONGS) emptyList() else SongFinder.albums
     val albumsFirst = albums.isNotEmpty() && (SongFinder.albumFirst || songs.isEmpty())
+    val artist = if (SongFinder.kind == FindKind.ALBUMS) emptyList() else SongFinder.artistSongs
+    var moreArtist by remember(text) { mutableStateOf(false) }
     val message = when {
         !on -> L("The phone can download it from Soulseek. Sign in once, or connect to DotBase on your computer.")
         !asked -> if (have > 0) L("Look for “%s” to download.").format(text) else L("But you can download it.")
         SongFinder.error.isNotEmpty() -> SongFinder.error
         AccountNote.text(SongFinder.account) != null -> AccountNote.text(SongFinder.account)!!
+        artist.isNotEmpty() -> (if (artist.size == 1) L("1 song found.") else L("%d songs found.").format(artist.size)) + " " +
+            L("Tap Download on each one you want; they download one after another.")
         SongFinder.current != null || SongFinder.currentAlbum.isNotEmpty() ->
             if (SongFinder.local) L("It downloads to this phone.") else L("It downloads on the computer, then comes to this phone.")
         songs.isNotEmpty() || albums.isNotEmpty() -> if (SongFinder.searched) L("But you can download it. This is the best copy:") else L("Best copy so far, still looking…")
@@ -109,6 +114,27 @@ fun FindBox(query: String, have: Int) {
     }
 
     @Composable
+    fun artistRow(f: FoundSong) {
+        val d = SongFinder.downloadOf(f)
+        if (d != null) { DownloadRow(d); return }
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(f.name, style = dm(15f, W6), color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(f.detail, style = dm(12f), color = T.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(10.dp))
+            SmallAction(L("Download")) { SongFinder.download(f) }
+        }
+    }
+
+    @Composable
+    fun artistPart() {
+        val shown = if (moreArtist) artist else artist.take(15)
+        shown.forEach { artistRow(it) }
+        more(artist.size - 15, "more song", "more songs", moreArtist) { moreArtist = !moreArtist }
+    }
+
+    @Composable
     fun albumPart() {
         val best = albums.firstOrNull() ?: return
         albumRow(best, albumsFirst)
@@ -149,12 +175,21 @@ fun FindBox(query: String, have: Int) {
                 if (have > 0) L("Find more") else if (SongFinder.kind == FindKind.ALBUMS) L("Find this album") else L("Find it"),
                 have == 0, enabled = text.length >= 2) { SongFinder.find(text) }
             SongFinder.account == "elsewhere" -> PillButton(Icons.Rounded.Refresh, L("Connect again"), true) { SongFinder.reconnect() }
-            SongFinder.currentAlbum.isNotEmpty() -> AlbumDownloadRow(SongFinder.currentAlbum)
-            SongFinder.current != null -> DownloadRow(SongFinder.current!!)
-            songs.isNotEmpty() || albums.isNotEmpty() -> if (albumsFirst) { albumPart(); songPart() } else { songPart(); albumPart() }
-            SongFinder.searched || SongFinder.error.isNotEmpty() -> PillButton(Icons.Rounded.Refresh, L("Look again"), false) { SongFinder.find(text) }
-            AccountNote.text(SongFinder.account) == null || SongFinder.account == "connecting" ->
-                CircularProgressIndicator(Modifier.size(24.dp), color = T.accent, strokeWidth = 2.5.dp)
+            else -> {
+                // A running download sits above the results, so another song or album can be picked meanwhile.
+                val busy = SongFinder.currentAlbum.isNotEmpty() || SongFinder.current != null
+                if (SongFinder.currentAlbum.isNotEmpty()) AlbumDownloadRow(SongFinder.currentAlbum)
+                // In an artist list each song shows its own download, so the running one isn't repeated on top.
+                if (artist.isEmpty()) SongFinder.current?.let { DownloadRow(it) }
+                when {
+                    artist.isNotEmpty() -> { artistPart(); albumPart() }
+                    songs.isNotEmpty() || albums.isNotEmpty() -> if (albumsFirst) { albumPart(); songPart() } else { songPart(); albumPart() }
+                    busy -> {}
+                    SongFinder.searched || SongFinder.error.isNotEmpty() -> PillButton(Icons.Rounded.Refresh, L("Look again"), false) { SongFinder.find(text) }
+                    AccountNote.text(SongFinder.account) == null || SongFinder.account == "connecting" ->
+                        CircularProgressIndicator(Modifier.size(24.dp), color = T.accent, strokeWidth = 2.5.dp)
+                }
+            }
         }
     }
 }

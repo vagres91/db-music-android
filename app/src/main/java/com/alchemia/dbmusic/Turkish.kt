@@ -3,6 +3,11 @@ package com.alchemia.dbmusic
 /** English → Türkçe for every text in the app (L("…") looks here). */
 object Turkish {
     val map: Map<String, String> = hashMapOf(
+        "Back" to "Geri",
+        "Could not start download" to "İndirme başlatılamadı",
+        "Download started" to "İndirme başladı",
+        "Open in browser" to "Tarayıcıda aç",
+        "Reload" to "Yenile",
         "%d albums" to "%d albüm",
         "%d artists" to "%d sanatçı",
         "%d copied, %d failed" to "%d kopyalandı, %d başarısız",
@@ -414,6 +419,11 @@ object Turkish {
         "single songs" to "tekli şarkı",
         "other file" to "dosya daha",
         "other files" to "dosya daha",
+        "more song" to "şarkı daha",
+        "more songs" to "şarkı daha",
+        "1 song found." to "1 şarkı bulundu.",
+        "%d songs found." to "%d şarkı bulundu.",
+        "Tap Download on each one you want; they download one after another." to "İstediğin her birinde İndir'e dokun; sırayla iner.",
         "The sender went offline" to "Gönderen çevrimdışı oldu",
         "Can't reach the sender" to "Gönderene ulaşılamıyor",
         "The connection to the sender was lost" to "Gönderenle bağlantı koptu",

@@ -63,6 +63,20 @@ fun HomeScreen() {
                     Text(L("%d songs · %d albums · %d artists").format(tracks.size, Library.albums.size, Library.artists.size),
                         style = dm(13f), color = T.muted, modifier = Modifier.padding(top = 2.dp, bottom = 14.dp))
                     PlayShuffleButtons(tracks)
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 14.dp).clip(RoundedCornerShape(16.dp))
+                            .background(T.panel2).press { Haptics.tap(); Nav.push(Route.WebSearch) }
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Language, null, tint = T.accent, modifier = Modifier.size(24.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Web music search", style = dm(14f, W7), color = T.text)
+                            Text("Search on MP3 İndir Dur", style = dm(12f), color = T.muted)
+                        }
+                        Icon(Icons.Rounded.ChevronRight, null, tint = T.muted)
+                    }
                     UpdateBanner()
                     DupeBanner()
                 }
