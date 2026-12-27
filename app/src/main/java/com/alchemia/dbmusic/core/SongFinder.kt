@@ -61,6 +61,8 @@ object SongFinder {
     var query by mutableStateOf(""); private set
     var found by mutableStateOf<List<FoundSong>>(emptyList()); private set
     var albums by mutableStateOf<List<FoundAlbum>>(emptyList()); private set
+    /** For a search like "ferdi tayfur": each of the artist's songs once, most shared first (DotBase 4.6.2+). */
+    var artistSongs by mutableStateOf<List<FoundSong>>(emptyList()); private set
     var albumFirst by mutableStateOf(false); private set
     var listing by mutableStateOf<Set<String>>(emptySet()); private set
     var partial by mutableStateOf<Set<String>>(emptySet()); private set
@@ -89,7 +91,10 @@ object SongFinder {
         start()
     }
 
-    val current: RemoteDownload? get() = downloads.lastOrNull { d -> d.album.isEmpty() && found.any { it.id == d.origin || it.id == d.id } }
+    val current: RemoteDownload? get() = downloads.lastOrNull { d -> d.album.isEmpty() && (found.any { it.id == d.origin || it.id == d.id } || artistSongs.any { it.id == d.origin || it.id == d.id }) }
+
+    /** The download of a found song, if it was started. */
+    fun downloadOf(f: FoundSong): RemoteDownload? = downloads.lastOrNull { it.origin == f.id || it.id == f.id }
     val currentAlbum: List<RemoteDownload> get() = if (picked.isEmpty()) emptyList() else downloads.filter { it.album == picked }
 
     val groups: List<List<RemoteDownload>>
@@ -108,7 +113,7 @@ object SongFinder {
     fun disappear() { viewers = maxOf(0, viewers - 1) }
 
     fun find(text: String) {
-        query = text; found = emptyList(); albums = emptyList(); picked = ""; lossy = 0; searched = false; search = null; error = ""
+        query = text; found = emptyList(); albums = emptyList(); artistSongs = emptyList(); picked = ""; lossy = 0; searched = false; search = null; error = ""
         start()
     }
 
@@ -170,6 +175,7 @@ object SongFinder {
         if (q != query || all != everything) return
         found = (r.optJSONArray("found")?.objects() ?: emptyList()).mapNotNull { parseSong(it) }
         albums = (r.optJSONArray("albums")?.objects() ?: emptyList()).mapNotNull { parseAlbum(it) }
+        artistSongs = (r.optJSONArray("songs")?.objects() ?: emptyList()).mapNotNull { parseSong(it) }
         albumFirst = r.optString("first") == "album"
         lossy = r.optInt("lossy")
         searched = r.optBoolean("done")
