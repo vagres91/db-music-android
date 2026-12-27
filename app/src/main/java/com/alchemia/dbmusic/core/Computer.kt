@@ -21,8 +21,6 @@ import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.net.ConnectException
-import java.net.CookieHandler
-import java.net.CookieManager
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -78,6 +76,9 @@ object ComputerLink {
     private var songsBySize: Map<Long, List<RemoteSong>> = emptyMap()
     private var cancelled = false
     private var syncJob: Job? = null
+    /** Session from /api/login, sent as X-DBS. A cookie doesn't work here: Java's cookie store
+     *  sends it as `dbs="…"` (with quotes), which DotBase 4.6.0 and older doesn't recognise. */
+    @Volatile private var token = ""
     private var syncFailures = 0
     val remoteCovers = mutableMapOf<String, String>()
 
@@ -170,7 +171,7 @@ object ComputerLink {
         Player.leaveRemote()
         state = LinkState.Off
         applySongs(emptyList()); playlists = emptyList(); tvs = emptyList(); now = null
-        (CookieHandler.getDefault() as? CookieManager)?.cookieStore?.removeAll()
+        token = ""
     }
 
     fun signOut() { disconnect(); updatePassword("") }
@@ -193,6 +194,7 @@ object ComputerLink {
             c.requestMethod = method
             c.connectTimeout = minOf(timeout, 8000)
             c.readTimeout = timeout
+            if (token.isNotEmpty()) c.setRequestProperty("X-DBS", token)
             if (json != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
@@ -210,9 +212,14 @@ object ComputerLink {
         }
 
     private suspend fun login() {
-        val r = raw("POST", "/api/login", JSONObject().put("account", account.trim()).put("password", password))
+        token = ""
+        val r = raw("POST", "/api/login", JSONObject().put("account", account.trim()).put("password", password).put("token", true))
         when (r.code) {
-            200 -> return
+            200 -> {
+                val t = try { JSONObject(String(r.body)).optString("token") } catch (_: Exception) { "" }
+                token = if (t.isNotEmpty() && t.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) t else ""
+                return
+            }
             403 -> throw LinkError(L("Wrong account name or password. Use the same account as on the computer."))
             409 -> throw LinkError(L("Set a profile name and password in DotBase on the computer first."))
             429 -> throw LinkError(L("Too many wrong tries. Wait a minute."))
@@ -494,6 +501,7 @@ object ComputerLink {
         for (attempt in 0..1) {
             val c = URL("$b/m/$id").openConnection() as HttpURLConnection
             c.connectTimeout = 8000; c.readTimeout = 60000
+            if (token.isNotEmpty()) c.setRequestProperty("X-DBS", token)
             val code = c.responseCode
             if (code == 401 && attempt == 0) { c.disconnect(); login(); continue }
             if (code != 200) { c.disconnect(); throw LinkError("HTTP $code") }
