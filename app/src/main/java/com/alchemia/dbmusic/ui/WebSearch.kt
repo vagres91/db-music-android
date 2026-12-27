@@ -46,14 +46,14 @@ fun WebSearchScreen() {
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = dm(16f, W7), color = T.text, maxLines = 1)
-                Text("Website search", style = dm(11f), color = T.muted)
+                Text("Downloads save to Music", style = dm(11f), color = T.muted)
             }
             IconButton(onClick = { webView?.reload() }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = L("Reload"), tint = T.text)
             }
             IconButton(onClick = {
                 runCatching {
-                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(webView?.url ?: "https://www.mp3indirdur.pro/"))
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(webView?.url ?: "https://www.mp3indirdur.com.tr/"))
                     webView?.context?.startActivity(i)
                 }
             }) {
@@ -88,22 +88,24 @@ fun WebSearchScreen() {
                     }
                     setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                         runCatching {
+                            val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
                             val request = DownloadManager.Request(Uri.parse(url))
                                 .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url).orEmpty())
                                 .addRequestHeader("User-Agent", userAgent.orEmpty())
                                 .setMimeType(mimeType)
                                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                .setTitle(android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType))
-                                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS,
-                                    android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType))
+                                .setTitle(fileName)
+                                // Keep downloads inside DB Music's app-specific Music folder.
+                                .setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_MUSIC, fileName)
+                                .allowScanningByMediaScanner()
                             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                             manager.enqueue(request)
-                            Toast.makeText(context, L("Download started"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, L("Download started") + " · DB Music/Music", Toast.LENGTH_SHORT).show()
                         }.onFailure {
                             Toast.makeText(context, L("Could not start download"), Toast.LENGTH_SHORT).show()
                         }
                     })
-                    loadUrl("https://www.mp3indirdur.pro/")
+                    loadUrl("https://www.mp3indirdur.com.tr/")
                 }
             },
             update = { webView = it },
