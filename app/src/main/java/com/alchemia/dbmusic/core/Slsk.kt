@@ -148,13 +148,13 @@ object Slsk {
     fun signOut() {
         user = ""; password = ""
         Env.prefs.edit().remove("slsk.user").remove("slsk.pass").apply()
-        scope.launch { leaving = true; closeServer(); setState("signed_out") }
+        scope.launch { leaving = true; closeServer(); applyState("signed_out") }
     }
 
     /** Called when the app opens: signs in if an account is saved. */
     fun start() { scope.launch { if (enabled && st in setOf("signed_out", "offline")) connect() } }
 
-    private fun setState(s: String) {
+    private fun applyState(s: String) {
         st = s
         Env.scope.launch { state = s }
     }
@@ -162,9 +162,9 @@ object Slsk {
     private fun reconnect() { leaving = true; closeServer(); connect() }
 
     private fun connect() {
-        if (!enabled) { setState("signed_out"); return }
+        if (!enabled) { applyState("signed_out"); return }
         leaving = false
-        setState("connecting")
+        applyState("connecting")
         ensureListener()
         val u = user; val p = password
         serverJob = io.launch {
@@ -190,7 +190,7 @@ object Slsk {
                 withContext(logic) {
                     if (server === conn) server = null
                     if (!leaving && st in setOf("online", "connecting")) {
-                        setState("offline")
+                        applyState("offline")
                         scope.launch { delay(30_000); if (st == "offline" && !leaving) connect() }
                     }
                 }
@@ -252,7 +252,7 @@ object Slsk {
         when (code) {
             1 -> {
                 if (m.bool()) {
-                    setState("online")
+                    applyState("online")
                     Env.scope.launch { problem = "" }
                     server?.sendServer(28, Out().u32(2).bytes())          // SetStatus: online
                     server?.sendServer(35, Out().u32(0).u32(0).bytes())   // SharedFoldersFiles
@@ -267,7 +267,7 @@ object Slsk {
                             else -> L("Soulseek said: ") + reason
                         }
                     }
-                    setState("refused")
+                    applyState("refused")
                     closeServer()
                 }
             }
@@ -279,7 +279,7 @@ object Slsk {
                 val u = m.str(); val type = m.str(); val ip = m.ip(); val port = m.u32(); val t = m.u32()
                 io.launch { pierce(u, type, ip, port, t) }
             }
-            41 -> { leaving = true; setState("elsewhere"); closeServer() }
+            41 -> { leaving = true; applyState("elsewhere"); closeServer() }
             1001 -> {
                 val t = m.u32()
                 indirect.remove(t)?.second?.completeExceptionally(IllegalStateException("cant connect"))
