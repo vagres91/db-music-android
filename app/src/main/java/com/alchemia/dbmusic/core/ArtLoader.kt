@@ -43,7 +43,7 @@ object ArtLoader {
     suspend fun palette(t: Track?): List<Color> {
         t ?: return fallback
         palettes[t.id]?.let { return it }
-        val img = load(t) ?: return fallback
+        val img = load(t) ?: return CoverArt.colors(t.id).also { palettes[t.id] = it }
         val p = withContext(Dispatchers.Default) { palette(img) }
         palettes[t.id] = p
         return p

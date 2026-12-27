@@ -118,7 +118,7 @@ fun Artwork(track: Track?, modifier: Modifier = Modifier, seed: String? = null, 
     Box(modifier.clip(RoundedCornerShape(corner))) {
         val i = img
         if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Placeholder(seed ?: track?.album ?: "DotBase")
+        else GenCover(seed ?: track?.id ?: "DotBase")
     }
 }
 
