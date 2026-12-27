@@ -129,8 +129,8 @@ fun FindBox(query: String, have: Int) {
             Text(if (have > 0) L("Not the one you want?") else L("“%s” isn't in your library").format(text), style = dm(16f, W7), color = T.text)
             Text(message, style = dm(13f), color = T.muted)
         }
-        Segmented(FindKind.entries.map { it to it.title }, SongFinder.kind, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.setKind(it) }
-        Segmented(listOf(false to L("Lossless only"), true to L("Everything, MP3 too")), SongFinder.everything, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.setEverything(it) }
+        Segmented(FindKind.entries.map { it to it.title }, SongFinder.kind, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.chooseKind(it) }
+        Segmented(listOf(false to L("Lossless only"), true to L("Everything, MP3 too")), SongFinder.everything, Modifier.fillMaxWidth()) { Haptics.tap(); SongFinder.chooseEverything(it) }
         when {
             !on -> PillButton(Icons.Rounded.Laptop, L("Connect to the computer"), true) { Nav.push(Route.Computer) }
             !asked -> PillButton(Icons.Rounded.Download,

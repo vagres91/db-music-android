@@ -43,8 +43,8 @@ import kotlin.math.roundToInt
 object Prefs {
     var theme by mutableStateOf(Env.prefs.getString("theme", "dark") ?: "dark"); private set
     var keepAwake by mutableStateOf(Env.prefs.getBoolean("keepAwake", true)); private set
-    fun setTheme(v: String) { theme = v; Env.prefs.edit().putString("theme", v).apply() }
-    fun setKeepAwake(v: Boolean) { keepAwake = v; Env.prefs.edit().putBoolean("keepAwake", v).apply() }
+    fun chooseTheme(v: String) { theme = v; Env.prefs.edit().putString("theme", v).apply() }
+    fun chooseKeepAwake(v: Boolean) { keepAwake = v; Env.prefs.edit().putBoolean("keepAwake", v).apply() }
 }
 
 // MARK: Settings page (gear on Home)
@@ -59,7 +59,7 @@ fun SettingsScreen() {
 
         SectionHead(L("Appearance"))
         Card {
-            Segmented(listOf("dark" to L("Dark"), "light" to L("Light"), "system" to L("System")), Prefs.theme, Modifier.padding(12.dp)) { Haptics.tap(); Prefs.setTheme(it) }
+            Segmented(listOf("dark" to L("Dark"), "light" to L("Light"), "system" to L("System")), Prefs.theme, Modifier.padding(12.dp)) { Haptics.tap(); Prefs.chooseTheme(it) }
         }
         SectionHead(L("Language"))
         Card {
@@ -75,7 +75,7 @@ fun SettingsScreen() {
                 Icon(Icons.Rounded.LightMode, null, Modifier.width(28.dp).size(19.dp), tint = T.accent)
                 Spacer(Modifier.width(12.dp))
                 Text(L("Keep screen on"), style = dm(15.5f), color = T.text, modifier = Modifier.weight(1f))
-                Switch(Prefs.keepAwake, { Haptics.tap(); Prefs.setKeepAwake(it) }, colors = SwitchDefaults.colors(checkedTrackColor = T.accent, checkedThumbColor = Color.White))
+                Switch(Prefs.keepAwake, { Haptics.tap(); Prefs.chooseKeepAwake(it) }, colors = SwitchDefaults.colors(checkedTrackColor = T.accent, checkedThumbColor = Color.White))
             }
         }
         SectionHead(L("Library"))

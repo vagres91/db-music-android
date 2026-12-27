@@ -99,7 +99,7 @@ object ComputerLink {
     fun matchKey(title: String, artist: String): String =
         Normalizer.normalize("$title\u0001$artist", Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()
 
-    private fun setSongs(list: List<RemoteSong>) {
+    private fun applySongs(list: List<RemoteSong>) {
         songs = list
         songByID = list.associateBy { it.id }
         songByKey = list.associateBy { it.key }
@@ -169,7 +169,7 @@ object ComputerLink {
         syncJob?.cancel(); syncJob = null
         Player.leaveRemote()
         state = LinkState.Off
-        setSongs(emptyList()); playlists = emptyList(); tvs = emptyList(); now = null
+        applySongs(emptyList()); playlists = emptyList(); tvs = emptyList(); now = null
         (CookieHandler.getDefault() as? CookieManager)?.cookieStore?.removeAll()
     }
 
@@ -297,7 +297,7 @@ object ComputerLink {
                 playable = file.substringAfterLast('.', "").lowercase() in Library.audioExts,
             )
         }.sortedWith(compareBy(Natural) { it.title })
-        setSongs(list)
+        applySongs(list)
         playlists = (j.optJSONArray("playlists")?.objects() ?: emptyList()).map { p ->
             RemotePlaylist(p.opt("id")?.toString() ?: java.util.UUID.randomUUID().toString(), p.optString("name", "Playlist"),
                 p.optJSONArray("tracks")?.strings() ?: emptyList())

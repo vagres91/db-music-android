@@ -81,8 +81,8 @@ object SongFinder {
     private var loop: Job? = null
     private var viewers = 0
 
-    fun setKind(k: FindKind) { kind = k; Env.prefs.edit().putString("find.kind", k.raw).apply() }
-    fun setEverything(v: Boolean) {
+    fun chooseKind(k: FindKind) { kind = k; Env.prefs.edit().putString("find.kind", k.raw).apply() }
+    fun chooseEverything(v: Boolean) {
         everything = v
         Env.prefs.edit().putBoolean("find.everything", v).apply()
         fresh = true

@@ -65,7 +65,7 @@ object Library {
         coverDir = File(dataDir, "covers").apply { mkdirs() }
         val list = readArray("library.json")?.objects()?.map { Track.fromJson(it) } ?: emptyList()
         dupeIgnore = readArray("dupe-ignore.json")?.strings()?.toMutableSet() ?: mutableSetOf()
-        setTracks(list)
+        applyTracks(list)
         playlists = readArray("playlists.json")?.objects()?.map { Playlist.fromJson(it) } ?: emptyList()
         plays = readObject("plays.json")?.let { o -> o.keys().asSequence().associateWith { o.optInt(it) } } ?: emptyMap()
         favorites = readArray("favorites.json")?.strings()?.toSet() ?: emptySet()
@@ -87,7 +87,7 @@ object Library {
         return java.lang.Long.toUnsignedString(h, 16) + ".jpg"
     }
 
-    private fun setTracks(list: List<Track>) {
+    private fun applyTracks(list: List<Track>) {
         tracks = list
         byID = list.associateBy { it.id }
         rebuildGroups()
@@ -179,7 +179,7 @@ object Library {
                 }
             }
             if (changed || next.map { it.id }.toSet() != old.keys) {
-                setTracks(next.sortedWith(compareBy(Natural) { it.title }))
+                applyTracks(next.sortedWith(compareBy(Natural) { it.title }))
                 write("library.json", JSONArray(tracks.map { it.toJson() }))
             }
         } finally {
@@ -413,7 +413,7 @@ object Library {
 
     private fun forget(ids: Set<String>) {
         if (ids.isEmpty()) return
-        setTracks(tracks.filter { it.id !in ids })
+        applyTracks(tracks.filter { it.id !in ids })
         playlists = playlists.map { p -> p.copy(trackIDs = p.trackIDs.filter { it !in ids }) }
         if (favorites.any { it in ids }) { favorites = favorites - ids; saveFavorites() }
         write("library.json", JSONArray(tracks.map { it.toJson() }))
