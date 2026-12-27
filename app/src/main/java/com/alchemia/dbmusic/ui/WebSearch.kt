@@ -27,6 +27,41 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.alchemia.dbmusic.L
 import android.content.Intent
+import android.os.Environment
+import android.util.Base64
+import android.webkit.JavascriptInterface
+import java.io.File
+import java.io.FileOutputStream
+
+private class Mp3BlobDownloadBridge(private val context: Context) {
+    @JavascriptInterface
+    fun saveBlob(dataUrl: String, suggestedName: String, mimeType: String?) {
+        try {
+            val comma = dataUrl.indexOf(',')
+            require(comma >= 0) { "Invalid blob data" }
+            val bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT)
+            val safeName = suggestedName
+                .substringAfterLast('/')
+                .substringAfterLast('\\')
+                .replace(Regex("[^A-Za-z0-9._ -]"), "_")
+                .trim()
+                .ifBlank { "music-${System.currentTimeMillis()}.mp3" }
+            val finalName = if (safeName.contains('.')) safeName else "$safeName.mp3"
+            val musicDir = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC)
+                ?: throw IllegalStateException("Music folder unavailable")
+            if (!musicDir.exists()) musicDir.mkdirs()
+            val target = File(musicDir, finalName)
+            FileOutputStream(target).use { it.write(bytes) }
+            context.runOnUiThread {
+                Toast.makeText(context, "İndirildi · DB Music/Music", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            context.runOnUiThread {
+                Toast.makeText(context, "İndirme kaydedilemedi: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
 
 @Composable
 fun WebSearchScreen() {
@@ -65,6 +100,7 @@ fun WebSearchScreen() {
             factory = { context ->
                 WebView(context).apply {
                     webView = this
+                    addJavascriptInterface(Mp3BlobDownloadBridge(context), "Mp3BlobBridge")
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.loadsImagesAutomatically = true
@@ -84,24 +120,55 @@ fun WebSearchScreen() {
                         }
                         override fun onPageFinished(view: WebView?, url: String?) {
                             canGoBack = view?.canGoBack() == true
+                            // Some download pages generate a blob: URL in JavaScript.
+                            // Android DownloadManager cannot fetch blob: URLs, so save the
+                            // blob bytes through the app bridge into the app Music folder.
+                            view?.evaluateJavascript("""(function() {
+                                if (window.__dbMusicBlobHook) return;
+                                window.__dbMusicBlobHook = true;
+                                document.addEventListener('click', function(event) {
+                                    var link = event.target && event.target.closest ? event.target.closest('a') : null;
+                                    if (!link) return;
+                                    var href = link.href || '';
+                                    if (!href.startsWith('blob:')) return;
+                                    event.preventDefault();
+                                    event.stopImmediatePropagation();
+                                    fetch(href).then(function(response) { return response.blob(); }).then(function(blob) {
+                                        var reader = new FileReader();
+                                        reader.onloadend = function() {
+                                            var data = reader.result || '';
+                                            window.Mp3BlobBridge.saveBlob(String(data), link.getAttribute('download') || 'music.mp3', blob.type || 'audio/mpeg');
+                                        };
+                                        reader.readAsDataURL(blob);
+                                    }).catch(function(error) { console.error('Blob download failed', error); });
+                                }, true);
+                            })();""", null)
                         }
                     }
                     setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
                         runCatching {
+                            val downloadUri = Uri.parse(url)
+                            require(downloadUri.scheme == "http" || downloadUri.scheme == "https") {
+                                "Bu indirme türü doğrudan URL değil; sayfadaki indirme düğmesini tekrar deneyin."
+                            }
                             val fileName = android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType)
-                            val request = DownloadManager.Request(Uri.parse(url))
-                                .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url).orEmpty())
-                                .addRequestHeader("User-Agent", userAgent.orEmpty())
-                                .setMimeType(mimeType)
+                            val request = DownloadManager.Request(downloadUri)
                                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                                 .setTitle(fileName)
-                                // Keep downloads inside DB Music's app-specific Music folder.
-                                .setDestinationInExternalFilesDir(context, android.os.Environment.DIRECTORY_MUSIC, fileName)
+                                .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_MUSIC, fileName)
+                            CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let {
+                                request.addRequestHeader("Cookie", it)
+                            }
+                            userAgent?.takeIf { it.isNotBlank() }?.let {
+                                request.addRequestHeader("User-Agent", it)
+                            }
+                            webView?.url?.let { request.addRequestHeader("Referer", it) }
+                            mimeType?.takeIf { it.isNotBlank() }?.let { request.setMimeType(it) }
                             val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                             manager.enqueue(request)
-                            Toast.makeText(context, L("Download started") + " · DB Music/Music", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "İndirme başlatıldı · DB Music/Music", Toast.LENGTH_SHORT).show()
                         }.onFailure {
-                            Toast.makeText(context, L("Could not start download"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "İndirme başlatılamadı: ${it.message}", Toast.LENGTH_LONG).show()
                         }
                     })
                     loadUrl("https://www.mp3indirdur.pro/")
