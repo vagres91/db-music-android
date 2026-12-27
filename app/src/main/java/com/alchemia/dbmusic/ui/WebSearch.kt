@@ -53,7 +53,7 @@ fun WebSearchScreen() {
             }
             IconButton(onClick = {
                 runCatching {
-                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(webView?.url ?: "https://www.mp3indirdur.com.tr/"))
+                    val i = Intent(Intent.ACTION_VIEW, Uri.parse(webView?.url ?: "https://www.mp3indirdur.pro/"))
                     webView?.context?.startActivity(i)
                 }
             }) {
@@ -105,7 +105,7 @@ fun WebSearchScreen() {
                             Toast.makeText(context, L("Could not start download"), Toast.LENGTH_SHORT).show()
                         }
                     })
-                    loadUrl("https://www.mp3indirdur.com.tr/")
+                    loadUrl("https://www.mp3indirdur.pro/")
                 }
             },
             update = { webView = it },
