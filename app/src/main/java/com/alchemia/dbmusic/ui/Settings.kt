@@ -82,7 +82,7 @@ fun SettingsScreen() {
         Card {
             SetRow(Icons.Rounded.FileCopy, L("Duplicates"), if (Library.dupeExtra > 0) "${Library.dupeExtra}" else L("None")) { Nav.push(Route.Duplicates) }
             Divider()
-            SetRow(Icons.Rounded.Download, L("Downloads"), "") { Nav.push(Route.Downloads) }
+            SetRow(Icons.Rounded.Download, L("Downloads"), if (Slsk.enabled) "Soulseek · " + Slsk.user else "") { Nav.push(Route.Downloads) }
             Divider()
             SetRow(Icons.Rounded.Refresh, L("Scan for new songs"), if (Library.scanning) L("Scanning…") else "") {
                 scope.launch { Library.refresh(); Library.say(L("%d songs").format(Library.tracks.size)) }
