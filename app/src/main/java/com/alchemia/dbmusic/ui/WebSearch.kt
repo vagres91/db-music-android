@@ -52,11 +52,11 @@ private class Mp3BlobDownloadBridge(private val context: Context) {
             if (!musicDir.exists()) musicDir.mkdirs()
             val target = File(musicDir, finalName)
             FileOutputStream(target).use { it.write(bytes) }
-            context.runOnUiThread {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
                 Toast.makeText(context, "İndirildi · DB Music/Music", Toast.LENGTH_LONG).show()
             }
         } catch (e: Exception) {
-            context.runOnUiThread {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
                 Toast.makeText(context, "İndirme kaydedilemedi: ${e.message}", Toast.LENGTH_LONG).show()
             }
         }
