@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
@@ -305,8 +306,8 @@ private fun Controls(modifier: Modifier) {
             Icon(Icons.Rounded.FastForward, null, Modifier.size(40.dp), tint = T.fg)
         }
         Spacer(Modifier.weight(1f))
-        IconBtn(if (Player.repeatMode == RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-            tint = if (Player.repeatMode == RepeatMode.OFF) T.fg.copy(alpha = 0.6f) else T.accent, size = 22.dp) { Player.cycleRepeat() }
+        IconBtn(if (Player.repeatMode == com.alchemia.dbmusic.core.RepeatMode.ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+            tint = if (Player.repeatMode == com.alchemia.dbmusic.core.RepeatMode.OFF) T.fg.copy(alpha = 0.6f) else T.accent, size = 22.dp) { Player.cycleRepeat() }
     }
 }
 

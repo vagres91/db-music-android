@@ -180,7 +180,7 @@ fun NowBars(active: Boolean, color: Color = T.accent) {
     val maxH = listOf(14f, 8f, 11f)
     Row(Modifier.size(16.dp, 14.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         for (i in 0..2) {
-            val h by inf.animateFloat(4f, maxH[i], infiniteRepeatable(tween(speeds[i], easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "b$i")
+            val h by inf.animateFloat(4f, maxH[i], infiniteRepeatable(tween(speeds[i], easing = FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "b$i")
             Box(Modifier.width(3.dp).height((if (active) h else 4f).dp).clip(CircleShape).background(color))
         }
     }

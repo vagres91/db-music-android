@@ -153,7 +153,7 @@ private fun CopyRow(c: DupeCopy, best: Boolean, rm: Boolean, onToggle: () -> Uni
                     Text(b.text, style = dm(10.5f, W7), color = bc, modifier = Modifier.clip(CircleShape).background(bc.copy(alpha = 0.13f)).padding(horizontal = 7.dp, vertical = 2.dp))
                 }
             }
-            Text(t.id, style = dm(10.5f), color = T.dim, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(t.id, style = dm(10.5f), color = T.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(4.dp))
         Row(
