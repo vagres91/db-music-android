@@ -77,6 +77,7 @@ fun HomeScreen() {
                         }
                         Icon(Icons.Rounded.ChevronRight, null, tint = T.muted)
                     }
+                    RecapBanner()
                     UpdateBanner()
                     DupeBanner()
                 }
@@ -372,6 +373,15 @@ fun PlaylistsScreen() {
                         if (Library.playlists.size > 1) SortMenu(SortPage.PLAYLISTS)
                     }
                     Row(Modifier.padding(top = 14.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            Modifier.press(0.95f) { Haptics.tap(); Nav.push(Route.Summaries) }.height(38.dp).clip(CircleShape)
+                                .background(Brush.horizontalGradient(listOf(Color(0xFF8B4AF0), Color(0xFFE254A8)))).padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(17.dp), tint = Color.White)
+                            Spacer(Modifier.width(7.dp))
+                            Text(L("Summaries"), style = dm(15f, W6), color = Color.White)
+                        }
                         SmartChip(SmartKind.MOST_PLAYED, Icons.Rounded.BarChart)
                         SmartChip(SmartKind.RECENT, Icons.Rounded.Schedule)
                         SmartChip(SmartKind.NEVER, Icons.Rounded.AutoAwesome)
@@ -412,7 +422,7 @@ fun PlaylistsScreen() {
 @Composable
 private fun SmartChip(k: SmartKind, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(
-        Modifier.press(0.95f) { Nav.push(Route.Smart(k)) }.height(38.dp).clip(CircleShape).background(T.panel2)
+        Modifier.press(0.95f) { Nav.push(if (k == SmartKind.MOST_PLAYED) Route.Top else Route.Smart(k)) }.height(38.dp).clip(CircleShape).background(T.panel2)
             .border(1.dp, T.fg.copy(alpha = 0.06f), CircleShape).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

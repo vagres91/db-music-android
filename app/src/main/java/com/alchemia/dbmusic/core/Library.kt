@@ -40,7 +40,17 @@ object Library {
     var albums by mutableStateOf<List<Album>>(emptyList()); private set
     var artists by mutableStateOf<List<Artist>>(emptyList()); private set
     var playlists by mutableStateOf<List<Playlist>>(emptyList()); private set
+    /** Plays per song as every screen shows them: this phone's own plus the computer's (see Stats.kt). */
     var plays by mutableStateOf<Map<String, Int>>(emptyMap()); private set
+    /** This phone's own numbers per song (stats.json). Sent to the computer, never mixed with its numbers. */
+    var own: Map<String, SongStat> = emptyMap(); private set
+    /** The computer's numbers as it last sent them: computer id → numbers. */
+    var pcStats by mutableStateOf<Map<String, PCStat>>(emptyMap()); private set
+    /** Bumped whenever any number changes, so summaries redraw. */
+    var statsRev by mutableStateOf(0); private set
+    private var pcToPhone: Map<String, String> = emptyMap()
+    private var statsDirty = false
+    private var statsSavedAt = 0L
     var favorites by mutableStateOf<Set<String>>(emptySet()); private set
     var scanning by mutableStateOf(false); private set
     /** The same song stored more than once, best copy first. */
@@ -67,7 +77,7 @@ object Library {
         dupeIgnore = readArray("dupe-ignore.json")?.strings()?.toMutableSet() ?: mutableSetOf()
         applyTracks(list)
         playlists = readArray("playlists.json")?.objects()?.map { Playlist.fromJson(it) } ?: emptyList()
-        plays = readObject("plays.json")?.let { o -> o.keys().asSequence().associateWith { o.optInt(it) } } ?: emptyMap()
+        loadStats()
         favorites = readArray("favorites.json")?.strings()?.toSet() ?: emptySet()
         Env.scope.launch { refresh() }
     }
@@ -119,20 +129,20 @@ object Library {
         val list = remove.keys.mapNotNull { byID[it] }.filter { byID[remove[it.id]] != null && remove[it.id] != it.id }
         deleteFiles(list) { gone ->
             var fav = favorites.toMutableSet()
-            val p = plays.toMutableMap()
+            val p = own.toMutableMap()
             var pls = playlists
             for (from in gone) {
                 val to = remove[from] ?: continue
                 if (fav.remove(from)) fav.add(to)
-                p.remove(from)?.let { p[to] = (p[to] ?: 0) + it }
+                p.remove(from)?.let { p[to] = (p[to] ?: SongStat()) + it }
                 pls = pls.map { pl ->
                     val next = mutableListOf<String>()
                     for (id in pl.trackIDs) { val y = if (id == from) to else id; if (y !in next) next.add(y) }
                     pl.copy(trackIDs = next)
                 }
             }
-            favorites = fav; plays = p; playlists = pls
-            saveFavorites(); write("plays.json", JSONObject(plays as Map<*, *>)); savePlaylists()
+            favorites = fav; own = p; playlists = pls
+            saveFavorites(); saveStats(); rebuildPlays(); savePlaylists()
             Haptics.success()
             say(if (gone.size == 1) L("1 duplicate removed") else L("%d duplicates removed").format(gone.size))
         }
@@ -498,9 +508,94 @@ object Library {
 
     // MARK: Play counts
 
+    private fun loadStats() {
+        val st = readObject("stats.json")
+        own = if (st != null) {
+            st.keys().asSequence().associateWith { k -> st.optJSONObject(k)?.let { SongStat.fromJson(it) } ?: SongStat() }
+        } else {
+            // Before 4.2.2 only play counts were kept (plays.json). They carry over as all-time plays;
+            // plays.json itself stays as a backup.
+            val old = readObject("plays.json")?.let { o -> o.keys().asSequence().associateWith { o.optInt(it) } } ?: emptyMap()
+            old.filter { it.value > 0 }.mapValues { SongStat(n = it.value) }.also { if (it.isNotEmpty()) { own = it; saveStats() } }
+        }
+        pcStats = readObject("pcstats.json")?.let { o -> o.keys().asSequence().associateWith { k -> PCStat.fromJson(o.getJSONObject(k)) } } ?: emptyMap()
+        pcToPhone = readObject("pcmap.json")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } } ?: emptyMap()
+        rebuildPlays()
+    }
+
+    private fun rebuildPlays() {
+        val p = mutableMapOf<String, Int>()
+        for ((id, st) in own) if (st.n > 0) p[id] = st.n
+        for ((rid, pid) in pcToPhone) { val n = pcStats[rid]?.stat?.n ?: 0; if (n > 0) p[pid] = (p[pid] ?: 0) + n }
+        if (p != plays) plays = p
+        statsRev++
+    }
+
+    private fun saveStats() {
+        statsDirty = false
+        statsSavedAt = System.currentTimeMillis()
+        write("stats.json", JSONObject().apply { for ((k, v) in own) put(k, v.toJson()) })
+    }
+
+    /** Writes listening time that is still only in memory (the app is going to the background). */
+    fun flushStats() { if (statsDirty) saveStats() }
+
+    private fun touch(id: String, f: (SongStat) -> SongStat) {
+        own = own + (id to f(own[id] ?: SongStat()))
+        statsDirty = true
+        if (System.currentTimeMillis() - statsSavedAt > 10_000) saveStats()
+    }
+
+    private fun bump(st: SongStat, plays: Int, secs: Double): SongStat {
+        val k = Period.monthKey()
+        val mm = st.m.toMutableMap()
+        val c = mm[k] ?: doubleArrayOf(0.0, 0.0)
+        mm[k] = doubleArrayOf(c[0] + plays, c[1] + secs)
+        return st.copy(n = st.n + plays, s = st.s + secs, l = if (plays > 0) System.currentTimeMillis().toDouble() else st.l, m = mm)
+    }
+
     fun countPlay(id: String) {
-        plays = plays + (id to ((plays[id] ?: 0) + 1))
-        write("plays.json", JSONObject(plays as Map<*, *>))
+        touch(id) { bump(it, 1, 0.0) }
+        saveStats()
+        rebuildPlays()
+    }
+
+    /** Seconds of actual listening, a quarter second at a time while a song plays here. */
+    fun addListen(id: String, secs: Double) {
+        if (secs <= 0 || secs >= 5) return
+        touch(id) { bump(it, 0, secs) }
+    }
+
+    /** The computer's numbers just came in. They replace the last ones (never added twice). */
+    fun setComputerStats(s: Map<String, PCStat>, map: Map<String, String>) {
+        pcStats = s
+        pcToPhone = map.filter { s[it.key] != null && byID[it.value] != null }
+        write("pcstats.json", JSONObject().apply { for ((k, v) in s) put(k, v.toJson()) })
+        write("pcmap.json", JSONObject(pcToPhone as Map<*, *>))
+        rebuildPlays()
+    }
+
+    /** Every song with numbers, phone and computer together, for Top and the summaries. */
+    fun statItems(): List<StatItem> {
+        val out = mutableListOf<StatItem>()
+        val fromPC = mutableMapOf<String, SongStat>()
+        for ((rid, pid) in pcToPhone) pcStats[rid]?.stat?.let { fromPC[pid] = (fromPC[pid] ?: SongStat()) + it }
+        val keys = mutableMapOf<String, Int>()
+        for (id in own.keys + fromPC.keys) {
+            val st = (own[id] ?: SongStat()) + fromPC[id]
+            if (st.isEmpty) continue
+            val t = byID[id] ?: continue
+            keys[ComputerLink.matchKey(t.title, t.artist)] = out.size
+            out.add(StatItem(id, t.title, t.artist, t.album, t, st))
+        }
+        for ((rid, p) in pcStats) {
+            if (rid in pcToPhone || p.stat.isEmpty) continue
+            // A song only the computer has (or this phone deleted): counted with its own name.
+            val i = keys[ComputerLink.matchKey(p.title, p.artist)]
+            if (i != null) { val o = out[i]; out[i] = o.copy(stat = o.stat + p.stat); continue }
+            out.add(StatItem("pc:$rid", p.title, p.artist, p.album, null, p.stat))
+        }
+        return out
     }
 
     // MARK: Playlists

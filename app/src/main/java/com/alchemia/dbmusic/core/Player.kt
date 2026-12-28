@@ -390,6 +390,7 @@ object Player {
         Clock.time = t
         if (exo.duration > 0 && Math.abs(Clock.duration - exo.duration / 1000.0) > 0.5) Clock.duration = exo.duration / 1000.0
         val c = current
+        if (c != null) Library.addListen(c.id, 0.25)
         if (!counted && c != null && t > minOf(30.0, maxOf(Clock.duration, 2.0) * 0.5)) {
             counted = true
             Library.countPlay(c.id)

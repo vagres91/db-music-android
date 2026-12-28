@@ -161,6 +161,7 @@ object ComputerLink {
             state = LinkState.On
             if (!quiet) Haptics.success()
             startSync()
+            syncStats()
         } catch (e: Exception) {
             state = LinkState.Failed(describe(e))
         }
@@ -317,11 +318,51 @@ object ComputerLink {
         syncJob?.cancel()
         syncFailures = 0
         syncJob = Env.scope.launch {
+            var beats = 0
             while (isActive && state == LinkState.On) {
                 syncOnce()
+                // Play counts again every two minutes while connected (the first time is right after connecting).
+                if (++beats % 120 == 0) syncStats()
                 delay(1000)
             }
         }
+    }
+
+    // MARK: Play counts (phone + computer)
+
+    /** This phone's own id for the computer, so it keeps one copy of our numbers and replaces it each time. */
+    private val statsDevice: String
+        get() = Env.prefs.getString("stats.device", null) ?: java.util.UUID.randomUUID().toString().also {
+            Env.prefs.edit().putString("stats.device", it).apply()
+        }
+
+    /**
+     * Sends this phone's own numbers and gets the computer's (its own, its TVs', other phones').
+     * Each side keeps the other's last copy and adds it to its own, so nothing is counted twice.
+     */
+    suspend fun syncStats() {
+        if (state != LinkState.On) return
+        val mine = mutableMapOf<String, SongStat>()
+        val map = mutableMapOf<String, String>()
+        for (t in Library.tracks) {
+            val rid = remoteID(t) ?: continue
+            map[rid] = t.id
+            Library.own[t.id]?.takeIf { !it.isEmpty }?.let { mine[rid] = (mine[rid] ?: SongStat()) + it }
+        }
+        val body = JSONObject().put("device", statsDevice).put("name", deviceName)
+            .put("stats", JSONObject().apply { for ((k, v) in mine) put(k, v.toJson()) })
+        val r = try { postJson("/api/stats", body) } catch (_: Exception) { return }
+        // An older DotBase without /api/stats: keep the last numbers we had.
+        if (r.code != 200) return
+        val theirs = try { JSONObject(String(r.body)).optJSONObject("stats") } catch (_: Exception) { null } ?: return
+        val out = mutableMapOf<String, PCStat>()
+        for (rid in theirs.keys()) {
+            val st = theirs.optJSONObject(rid)?.let { SongStat.fromJson(it) } ?: continue
+            if (st.isEmpty) continue
+            val song = songByID[rid]
+            out[rid] = PCStat(song?.title ?: "Unknown", song?.artist ?: Library.unknownArtist, song?.album ?: Library.unknownAlbum, st)
+        }
+        Library.setComputerStats(out, map)
     }
 
     private val deviceName: String

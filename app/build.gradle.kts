@@ -17,7 +17,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = build
-        versionName = "$base ($build)"
+        versionName = base
         buildConfigField("String", "BASE_VERSION", "\"$base\"")
         buildConfigField("int", "BUILD", "$build")
     }

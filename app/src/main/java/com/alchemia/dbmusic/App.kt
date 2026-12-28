@@ -27,6 +27,7 @@ class App : Application() {
         Player.init(this)
         ComputerLink.init()
         UpdateWorker.schedule(this)
+        com.alchemia.dbmusic.core.RecapWorker.schedule(this)
         com.alchemia.dbmusic.core.Slsk.start()
     }
 }

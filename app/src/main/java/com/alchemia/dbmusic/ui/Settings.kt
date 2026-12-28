@@ -107,7 +107,7 @@ fun SettingsScreen() {
         Card {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("DB Music", style = dm(15.5f), color = T.text, modifier = Modifier.weight(1f))
-                Text("${BuildConfig.BASE_VERSION} (${BuildConfig.BUILD})", style = dm(15f), color = T.muted)
+                Text(BuildConfig.BASE_VERSION, style = dm(15f), color = T.muted)
             }
             Divider()
             val r = Updater.latest

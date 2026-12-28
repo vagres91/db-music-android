@@ -119,10 +119,16 @@ class MainActivity : ComponentActivity() {
         i.action = null
     }
 
+    override fun onPause() {
+        super.onPause()
+        com.alchemia.dbmusic.core.Library.flushStats()
+    }
+
     override fun onResume() {
         super.onResume()
         lifecycleScope.launch { Library.refresh() }
         lifecycleScope.launch { ComputerLink.connectIfSaved() }
+        com.alchemia.dbmusic.core.Recap.checkDue()   // Home's "Your summary is ready" button
         lifecycleScope.launch { Updater.check() }
         Slsk.start()
     }
@@ -232,6 +238,7 @@ class MainActivity : ComponentActivity() {
                 }
                 BottomBar()
             }
+            RecapOverlay()   // monthly summary / year story, over everything
         }
     }
 
@@ -254,6 +261,8 @@ class MainActivity : ComponentActivity() {
             is Route.AlbumDetail -> AlbumDetailScreen(r.id)
             is Route.ArtistDetail -> ArtistDetailScreen(r.name)
             is Route.Smart -> SmartScreen(r.kind)
+            Route.Top -> TopScreen()
+            Route.Summaries -> SummariesScreen()
             is Route.PlaylistDetail -> PlaylistDetailScreen(r.id)
             Route.Computer -> ComputerScreen()
             Route.Downloads -> DownloadsScreen()

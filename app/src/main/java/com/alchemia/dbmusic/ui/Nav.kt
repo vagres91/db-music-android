@@ -14,6 +14,8 @@ sealed interface Route {
     data class AlbumDetail(val id: String) : Route
     data class ArtistDetail(val name: String) : Route
     data class Smart(val kind: SmartKind) : Route
+    data object Top : Route
+    data object Summaries : Route
     data class PlaylistDetail(val id: String) : Route
     data object Computer : Route
     data object Downloads : Route
