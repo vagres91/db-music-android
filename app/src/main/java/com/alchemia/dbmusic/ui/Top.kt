@@ -2,6 +2,8 @@ package com.alchemia.dbmusic.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.*
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -708,7 +710,7 @@ private fun StoryMonths(d: YearData) {
 @Composable
 private fun StoryPersona(d: YearData) {
     val p = d.persona
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0.95f, 1.12f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(0.95f, 1.12f, infiniteRepeatable(tween(1400), repeatMode = RepeatMode.Reverse), label = "p")
     var on by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(400); on = true }
     val q by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 120f), label = "q")
