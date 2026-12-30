@@ -4,6 +4,11 @@ package com.alchemia.dbmusic
 object Turkish {
     val map: Map<String, String> = hashMapOf(
         "Back" to "Geri",
+        "Profile" to "Profil",
+        "Sign in" to "Giriş yap",
+        "Computer not connected" to "Bilgisayar bağlı değil",
+        "Same profile as %s" to "%s ile aynı profil",
+        "Sign in with the same profile as DotBase on your computer, and its picture and name show here." to "Bilgisayardaki DotBase ile aynı profille giriş yap, resmi ve adı burada görünür.",
         "Could not start download" to "İndirme başlatılamadı",
         "Download started" to "İndirme başladı",
         "Open in browser" to "Tarayıcıda aç",

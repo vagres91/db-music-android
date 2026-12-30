@@ -47,7 +47,80 @@ object Prefs {
     fun chooseKeepAwake(v: Boolean) { keepAwake = v; Env.prefs.edit().putBoolean("keepAwake", v).apply() }
 }
 
-// MARK: Settings page (gear on Home)
+// MARK: Profile page (the round picture on Home)
+
+/** Round profile picture; the initials (or a person) when there is no picture. */
+@Composable
+fun ProfileAvatar(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val img = ProfileStore.picture
+    val initials = ProfileStore.shownName.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }.uppercase()
+    Box(modifier.size(size).clip(CircleShape).background(T.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+        when {
+            img != null -> Image(img, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            initials.isEmpty() -> Icon(Icons.Rounded.Person, null, Modifier.size(size * 0.5f), tint = T.accent)
+            else -> Text(initials, style = dm(size.value * 0.38f, W8), color = T.accent)
+        }
+    }
+}
+
+/**
+ * Who you are in DotBase: signed in to the same profile as the computer, the page shows that
+ * profile's picture, name and email. Below it the Account, the computer, and at the very
+ * bottom the Settings button (appearance, language, playback, library, updates).
+ */
+@Composable
+fun ProfileScreen() {
+    val signedIn = ComputerLink.password.isNotEmpty()
+    val on = ComputerLink.state == LinkState.On
+    // A picture changed on the computer shows up the next time the page opens.
+    LaunchedEffect(Unit) { if (on) ProfileStore.refresh() }
+    Column(Modifier.fillMaxSize().background(T.bg).verticalScroll(rememberScrollState()).padding(bottom = LocalBottomPad.current + 24.dp)) {
+        NavBar()
+        Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            ProfileAvatar(96.dp, Modifier.shadow(14.dp, CircleShape).border(1.dp, T.line, CircleShape))
+            Text(if (signedIn) ProfileStore.shownName else L("Not signed in"), style = dm(24f, W8), color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (signedIn && ProfileStore.email.isNotEmpty()) Text(ProfileStore.email, style = dm(14f), color = T.muted)
+            Row(Modifier.clip(CircleShape).background(T.panel).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (on) Color(0xFF34C759) else T.muted))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    when { on -> L("Same profile as %s").format(ComputerLink.name); signedIn -> L("Computer not connected"); else -> L("Not connected") },
+                    style = dm(12.5f, W6), color = T.muted,
+                )
+            }
+        }
+
+        SectionHead(L("Account"))
+        Card {
+            if (signedIn) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AccountCircle, null, Modifier.width(28.dp).size(19.dp), tint = T.accent)
+                    Spacer(Modifier.width(12.dp))
+                    Text(L("Account"), style = dm(15.5f), color = T.text)
+                    Spacer(Modifier.width(8.dp))
+                    Text(ComputerLink.account, style = dm(15f), color = T.muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(L("Sign out"), style = dm(14f, W6), color = T.red, modifier = Modifier.press { Haptics.tap(); ComputerLink.signOut() }.padding(6.dp))
+                }
+            } else {
+                SetRow(Icons.Rounded.AccountCircle, L("Sign in"), "") { Nav.push(Route.Computer) }
+            }
+        }
+        if (!signedIn) Text(L("Sign in with the same profile as DotBase on your computer, and its picture and name show here."),
+            style = dm(12.5f), color = T.muted, modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 7.dp))
+
+        SectionHead(L("Computer"))
+        Card {
+            SetRow(Icons.Rounded.Laptop, L("DotBase on your computer"), if (on) L("Connected") else "") { Nav.push(Route.Computer) }
+        }
+
+        Spacer(Modifier.height(22.dp))
+        Card {
+            SetRow(Icons.Rounded.Settings, L("Settings"), "") { Nav.push(Route.Settings) }
+        }
+    }
+}
+
+// MARK: Settings page (the Settings button at the bottom of the Profile page)
 
 @Composable
 fun SettingsScreen() {
@@ -88,21 +161,7 @@ fun SettingsScreen() {
                 scope.launch { Library.refresh(); Library.say(L("%d songs").format(Library.tracks.size)) }
             }
         }
-        SectionHead(L("Computer"))
-        Card {
-            SetRow(Icons.Rounded.Laptop, L("DotBase on your computer"), if (ComputerLink.state == LinkState.On) L("Connected") else "") { Nav.push(Route.Computer) }
-            if (ComputerLink.password.isNotEmpty()) {
-                Divider()
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AccountCircle, null, Modifier.width(28.dp).size(19.dp), tint = T.accent)
-                    Spacer(Modifier.width(12.dp))
-                    Text(L("Account"), style = dm(15.5f), color = T.text)
-                    Spacer(Modifier.width(8.dp))
-                    Text(ComputerLink.account, style = dm(15f), color = T.muted, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(L("Sign out"), style = dm(14f, W6), color = T.red, modifier = Modifier.press { Haptics.tap(); ComputerLink.signOut() }.padding(6.dp))
-                }
-            }
-        }
+        // Computer and Account moved to the Profile page (4.2.7).
         SectionHead(L("About"))
         Card {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {

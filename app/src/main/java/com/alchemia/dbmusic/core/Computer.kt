@@ -160,6 +160,8 @@ object ComputerLink {
             loadLibrary()
             state = LinkState.On
             if (!quiet) Haptics.success()
+            // The Profile page shows the computer profile's name and picture.
+            Env.scope.launch { ProfileStore.refresh() }
             startSync()
             syncStats()
         } catch (e: Exception) {
@@ -175,7 +177,10 @@ object ComputerLink {
         token = ""
     }
 
-    fun signOut() { disconnect(); updatePassword("") }
+    fun signOut() { disconnect(); updatePassword(""); ProfileStore.clear() }
+
+    /** A signed-in GET for the Profile page (same re-login as the rest). */
+    suspend fun fetch(path: String): ByteArray = get(path)
 
     private fun describe(e: Throwable): String = when (e) {
         is LinkError -> e.message ?: L("Couldn't connect")

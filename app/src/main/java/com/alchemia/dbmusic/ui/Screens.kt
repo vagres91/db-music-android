@@ -178,9 +178,8 @@ fun BrandBar(modifier: Modifier = Modifier) {
             if (on) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(8.dp).clip(CircleShape).background(Color(0xFF34C759)))
         }
         Spacer(Modifier.width(10.dp))
-        Box(Modifier.size(38.dp).press { Haptics.tap(); Nav.push(Route.Settings) }.clip(CircleShape).background(T.panel), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.Settings, null, Modifier.size(19.dp), tint = T.text)
-        }
+        // The profile (4.2.7): the computer profile's picture, Account, the computer and Settings.
+        ProfileAvatar(38.dp, Modifier.press { Haptics.tap(); Nav.push(Route.Profile) }.border(1.dp, T.line, CircleShape))
     }
 }
 

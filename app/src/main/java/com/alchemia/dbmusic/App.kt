@@ -25,6 +25,7 @@ class App : Application() {
         Env.prefs = getSharedPreferences("dbmusic", Context.MODE_PRIVATE)
         Library.init(this)
         Player.init(this)
+        com.alchemia.dbmusic.core.ProfileStore.init()
         ComputerLink.init()
         UpdateWorker.schedule(this)
         com.alchemia.dbmusic.core.RecapWorker.schedule(this)

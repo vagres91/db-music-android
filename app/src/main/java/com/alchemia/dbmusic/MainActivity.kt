@@ -268,6 +268,7 @@ class MainActivity : ComponentActivity() {
             Route.Downloads -> DownloadsScreen()
             Route.WebSearch -> WebSearchScreen()
             Route.Duplicates -> DuplicatesScreen()
+            Route.Profile -> ProfileScreen()
             Route.Settings -> SettingsScreen()
             Route.Sound -> SoundScreen()
             Route.Sleep -> SleepScreen()
