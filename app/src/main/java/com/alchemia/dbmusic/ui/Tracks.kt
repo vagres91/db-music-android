@@ -180,11 +180,20 @@ fun TrackPage(
         val seen = HashMap<String, Int>()
         tracks.map { t -> val n = seen[t.id] ?: 0; seen[t.id] = n + 1; if (n == 0) t.id else "${t.id}#$n" }
     }
+    val listState = rememberLazyListState()
+    // Back, the page's buttons and (on Songs) search stay at the top and slide away while you
+    // scroll down, like DotBase for iPhone 4.3. A page with none of them has no bar.
+    val bar: (@Composable () -> Unit)? = if (!back && top == null) null else ({
+        Column {
+            if (back) NavBar(inset = false, actions = navActions) else Spacer(Modifier.height(8.dp))
+            if (top != null) Box(Modifier.padding(horizontal = 16.dp)) { top() }
+        }
+    })
     Box(Modifier.fillMaxSize()) {
         PageTint()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomPad.current + 16.dp)) {
-            item("nav") { if (back) NavBar(actions = navActions) else Spacer(Modifier.statusBarsPadding().height(8.dp)) }
-            if (top != null) item("top") { Box(Modifier.padding(horizontal = 16.dp)) { top() } }
+        HidingBarPage(listState, bar = bar, keep = find.isNotBlank()) { topPad ->
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = topPad, bottom = LocalBottomPad.current + 16.dp)) {
+            if (bar == null) item("nav") { Spacer(Modifier.height(8.dp)) }
             item("hero") {
                 Box(Modifier.padding(horizontal = 16.dp)) {
                     val mins = (tracks.sumOf { it.duration } / 60).toInt()
@@ -232,6 +241,7 @@ fun TrackPage(
                 Text(emptyText, style = dm(14f), color = T.muted, modifier = Modifier.fillMaxWidth().padding(vertical = 30.dp, horizontal = 24.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
+        }
         }
     }
 }

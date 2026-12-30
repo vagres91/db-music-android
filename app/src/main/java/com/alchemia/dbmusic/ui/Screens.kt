@@ -52,11 +52,14 @@ fun HomeScreen() {
         L(if (h < 6) "Good night" else if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening")
     }
     val tracks = Library.tracks
+    val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         PageTint()
+        // The logo row stays at the top and slides away while you scroll down (DotBase 4.3).
+        HidingBarPage(listState, bar = { BrandBar(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)) }) { top ->
         PullToRefreshBox(refreshing, { scope.launch { refreshing = true; Library.refresh(); refreshing = false } }) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomPad.current + 20.dp)) {
-                item { BrandBar(); Spacer(Modifier.height(18.dp)) }
+            LazyColumn(Modifier.fillMaxSize(), state = listState,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top + 8.dp, bottom = LocalBottomPad.current + 20.dp)) {
                 item {
                     Text(L("MUSIC"), style = dm(11f, W7, 1.4f), color = T.accent)
                     Text(greeting, style = dm(32f, W8, -0.8f), color = T.text)
@@ -113,6 +116,7 @@ fun HomeScreen() {
                 }
             }
         }
+        }
     }
 }
 
@@ -158,9 +162,9 @@ private fun CardRow(list: List<Track>) {
 
 /** Desktop logo row: [♫] DB music ………… computer · settings */
 @Composable
-fun BrandBar() {
+fun BrandBar(modifier: Modifier = Modifier) {
     val on = ComputerLink.state == LinkState.On
-    Row(Modifier.statusBarsPadding().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(9.dp)).background(T.accent.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.MusicNote, null, Modifier.size(19.dp), tint = T.accent)
         }
@@ -275,21 +279,29 @@ fun AlbumsScreen(back: Boolean) {
     val albums = remember(Library.albums, query, choice, Library.plays) {
         Sorter.albums(Library.albums.filter { query.isEmpty() || it.title.containsCI(query) || it.artist.containsCI(query) }, choice, Library.plays)
     }
+    val gridState = rememberLazyGridState()
     Box(Modifier.fillMaxSize()) {
         PageTint()
-        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = LocalBottomPad.current + 16.dp),
+        // Back and search stay at the top and slide away while you scroll down.
+        HidingBarPage(gridState, keep = query.isNotEmpty(), bar = {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                if (back) NavBar(inset = false) else Spacer(Modifier.height(8.dp))
+                SearchField(query, { query = it }, L("Search"))
+            }
+        }) { top ->
+        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), state = gridState,
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = LocalBottomPad.current + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             item(span = { GridItemSpan(2) }) {
                 Column {
-                    if (back) NavBar() else Spacer(Modifier.statusBarsPadding().height(8.dp))
-                    SearchField(query, { query = it }, L("Search"))
-                    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.Bottom) {
+                    Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
                         PageTitle(L("LIBRARY"), L("Albums"), L("%d albums").format(albums.size), Modifier.weight(1f))
                         if (albums.size > 1) SortMenu(SortPage.ALBUMS)
                     }
                 }
             }
             items(albums, key = { it.id }) { a -> Box(Modifier.press(0.96f) { Nav.push(Route.AlbumDetail(a.id)) }) { AlbumCell(a) } }
+        }
         }
     }
 }
@@ -319,14 +331,19 @@ fun Gone(text: String) {
 fun ArtistsScreen() {
     var query by rememberSaveable { mutableStateOf("") }
     val artists = Library.artists.filter { query.isEmpty() || it.name.containsCI(query) }
+    val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         PageTint()
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBottomPad.current + 16.dp)) {
+        HidingBarPage(listState, keep = query.isNotEmpty(), bar = {
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) {
+                NavBar(inset = false)
+                SearchField(query, { query = it }, L("Search"))
+            }
+        }) { top ->
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = top, bottom = LocalBottomPad.current + 16.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    NavBar()
-                    SearchField(query, { query = it }, L("Search"))
-                    PageTitle(L("LIBRARY"), L("Artists"), L("%d artists").format(artists.size), Modifier.padding(top = 10.dp, bottom = 8.dp))
+                    PageTitle(L("LIBRARY"), L("Artists"), L("%d artists").format(artists.size), Modifier.padding(top = 2.dp, bottom = 8.dp))
                 }
             }
             items(artists, key = { it.name }) { a ->
@@ -340,6 +357,7 @@ fun ArtistsScreen() {
                     Icon(Icons.Rounded.ChevronRight, null, tint = T.dim)
                 }
             }
+        }
         }
     }
 }

@@ -219,8 +219,9 @@ fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = T.te
 
 /** Back chevron and actions at the top of a pushed page. */
 @Composable
-fun NavBar(back: Boolean = true, actions: @Composable RowScope.() -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+fun NavBar(back: Boolean = true, inset: Boolean = true, actions: @Composable RowScope.() -> Unit = {}) {
+    // inset = false: the page's hiding top bar already sits under the status bar.
+    Row(Modifier.fillMaxWidth().then(if (inset) Modifier.statusBarsPadding() else Modifier).height(48.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (back) IconBtn(Icons.Rounded.ChevronLeft, tint = T.accent, size = 30.dp) { Nav.pop() }
         Spacer(Modifier.weight(1f))
         actions()
