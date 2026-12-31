@@ -48,4 +48,4 @@ jobs:
           gh release create "build-$N" out/DBMusic.apk \
             --target "$GITHUB_SHA" \
             --title "DB Music $V" \
-            --notes "DB Music $V for Android, build $N. Open DBMusic.apk on the phone to install. The app also finds this update by itself."
+            --notes "$( [ -f RELEASE_NOTES.md ] && cat RELEASE_NOTES.md && echo; echo "DB Music $V for Android, build $N. Open DBMusic.apk on the phone to install. The app also finds this update by itself." )"
