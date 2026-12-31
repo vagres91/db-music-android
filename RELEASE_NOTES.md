@@ -1,3 +1,3 @@
-## DB Music 4.3.2
+## DB Music 4.3.3
 
-- **Home:** the strip behind the status bar is see-through: the page scrolls on under it, with no band.
+- **Top bar:** works like DotBase for iPhone: it sits above the page instead of over it, so nothing shows above it or gets cut under it. Scrolling down folds it away and the page moves up to the status bar; scrolling up brings it back. No band, no background of its own.

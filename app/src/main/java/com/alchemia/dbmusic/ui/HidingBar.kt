@@ -5,6 +5,12 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +44,7 @@ import androidx.compose.ui.unit.dp
  * The top bar of DotBase for iPhone 4.3, in DB Music: it stays at the top of the page, slides away
  * while you scroll down and comes back as soon as you scroll up (or reach the top). Same rules as
  * DotBase's topbar.js: short pages and the top of a page always show it, and a move of more than
- * 6 dp either way decides. The strip behind the status bar is see-through.
+ * 6 dp either way decides. The bar sits above the page (4.3.3), like DotBase for iPhone.
  */
 
 /** A page whose list is a LazyColumn. */
@@ -104,22 +110,22 @@ private fun HidingBarPage(
         snapshotFlow { keeping || atTop() || !scrolls() }.collect { if (it) hidden = false }
     }
 
-    var barH by remember { mutableIntStateOf(0) }
     val shown by animateFloatAsState(if (hidden) 0f else 1f, tween(260, easing = FastOutSlowInEasing), label = "bar")
-    // At the top of the page the bar has no background, like the iPhone bars.
-    // derivedStateOf: only the change matters, not every scrolled pixel.
-    val top by remember { derivedStateOf { atTop() } }
-    val fill by animateFloatAsState(if (top) 0f else 1f, tween(200), label = "barFill")
-    val barDp = if (barH == 0) 48.dp else with(density) { barH.toDp() }
 
-    Box(Modifier.fillMaxSize().nestedScroll(watch)) {
-        content(status + barDp)
+    // 4.3.3, like DotBase for iPhone: the bar sits above the page instead of over it, so nothing
+    // scrolls under the bar or the status bar strip. Scrolling down folds the bar away and the page
+    // moves up to the status bar; no band and no background of its own (the page's colour shows).
+    Column(Modifier.fillMaxSize().nestedScroll(watch)) {
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars))
         Box(
-            Modifier.fillMaxWidth().padding(top = status)
-                .onSizeChanged { barH = it.height }
-                .graphicsLayer { translationY = -(1f - shown) * size.height; alpha = shown }
-                .background(T.bg.copy(alpha = fill)),
+            Modifier.fillMaxWidth().clipToBounds()
+                .layout { m, c ->
+                    val p = m.measure(c.copy(minHeight = 0))
+                    val h = (p.height * shown).roundToInt()
+                    layout(p.width, h) { p.placeRelative(0, h - p.height) }
+                }
+                .graphicsLayer { alpha = shown },
         ) { bar() }
-        // 4.3.2: the strip behind the status bar stays see-through; the page scrolls on under it.
+        Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) { content(0.dp) }
     }
 }
