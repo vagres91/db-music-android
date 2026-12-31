@@ -45,6 +45,8 @@ object Prefs {
     var keepAwake by mutableStateOf(Env.prefs.getBoolean("keepAwake", true)); private set
     fun chooseTheme(v: String) { theme = v; Env.prefs.edit().putString("theme", v).apply() }
     fun chooseKeepAwake(v: Boolean) { keepAwake = v; Env.prefs.edit().putBoolean("keepAwake", v).apply() }
+    var autoSend by mutableStateOf(Env.prefs.getBoolean("autoSend", true)); private set
+    fun chooseAutoSend(v: Boolean) { autoSend = v; Env.prefs.edit().putBoolean("autoSend", v).apply() }
 }
 
 // MARK: Profile page (the round picture on Home)
@@ -156,6 +158,14 @@ fun SettingsScreen() {
             SetRow(Icons.Rounded.FileCopy, L("Duplicates"), if (Library.dupeExtra > 0) "${Library.dupeExtra}" else L("None")) { Nav.push(Route.Duplicates) }
             Divider()
             SetRow(Icons.Rounded.Download, L("Downloads"), if (Slsk.enabled) "Soulseek · " + Slsk.user else "") { Nav.push(Route.Downloads) }
+            Divider()
+            // 4.3.0: on connecting, the phone and the computer swap the songs the other lacks.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Sync, null, Modifier.width(28.dp).size(19.dp), tint = T.accent)
+                Spacer(Modifier.width(12.dp))
+                Text(L("Sync songs with the computer"), style = dm(15.5f), color = T.text, modifier = Modifier.weight(1f))
+                Switch(Prefs.autoSend, { Haptics.tap(); Prefs.chooseAutoSend(it) }, colors = SwitchDefaults.colors(checkedTrackColor = T.accent, checkedThumbColor = Color.White))
+            }
             Divider()
             SetRow(Icons.Rounded.Refresh, L("Scan for new songs"), if (Library.scanning) L("Scanning…") else "") {
                 scope.launch { Library.refresh(); Library.say(L("%d songs").format(Library.tracks.size)) }

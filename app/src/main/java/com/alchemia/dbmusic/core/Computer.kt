@@ -164,6 +164,7 @@ object ComputerLink {
             Env.scope.launch { ProfileStore.refresh() }
             startSync()
             syncStats()
+            syncSongs()
         } catch (e: Exception) {
             state = LinkState.Failed(describe(e))
         }
@@ -178,6 +179,39 @@ object ComputerLink {
     }
 
     fun signOut() { disconnect(); updatePassword(""); ProfileStore.clear() }
+
+    /**
+     * 4.3.0: on connecting, the phone and the computer swap the songs the other one lacks, both
+     * ways, without asking (Settings → Sync songs with the computer). A song goes once each way:
+     * one you delete on either side is not brought back. The phone keeps 1 GB free.
+     */
+    suspend fun syncSongs() {
+        if (state != LinkState.On || transfer != null || !Env.prefs.getBoolean("autoSend", true)) return
+        val p = Env.prefs
+        // Phone → computer.
+        val sent = p.getStringSet("pc.autoSent", emptySet())!!.toMutableSet()
+        val missing = Library.tracks.filter { !it.id.startsWith("pc:") && it.id !in sent && remoteSong(it) == null }
+        if (missing.isNotEmpty()) {
+            send(missing)
+            missing.filter { remoteSong(it) != null }.forEach { sent.add(it.id) }
+            p.edit().putStringSet("pc.autoSent", sent).apply()
+        }
+        // Computer → phone.
+        if (state != LinkState.On || transfer != null) return
+        val got = p.getStringSet("pc.autoGot", emptySet())!!.toMutableSet()
+        var room = Library.musicDir.usableSpace - 1_000_000_000L
+        val want = mutableListOf<RemoteSong>()
+        for (s in songs) {
+            if (!s.playable || s.id in got || onPhone(s)) continue
+            if (room - s.size <= 0) break
+            room -= s.size
+            want.add(s)
+        }
+        if (want.isEmpty()) return
+        download(want)
+        want.filter { onPhone(it) }.forEach { got.add(it.id) }
+        p.edit().putStringSet("pc.autoGot", got).apply()
+    }
 
     /** A signed-in GET for the Profile page (same re-login as the rest). */
     suspend fun fetch(path: String): ByteArray = get(path)

@@ -76,6 +76,11 @@ fun FullPlayer() {
     val artDX = remember { Animatable(0f) }
     var panel by remember { mutableStateOf(Panel.NONE) }
     var picker by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    // Opening the player puts the search keyboard away (4.3.0).
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) { keyboard?.hide(); focus.clearFocus() }
     var sleepSheet by remember { mutableStateOf(false) }
     var soundSheet by remember { mutableStateOf(false) }
     var widthPx by remember { mutableFloatStateOf(1f) }
@@ -117,7 +122,7 @@ fun FullPlayer() {
         BlobBackground(t, Player.isPlaying)
         if (t == null) return@Box
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp)) {
-            TopBar(t, dismissDrag, onSleep = { sleepSheet = true }, onSound = { soundSheet = true }, onPicker = { picker = true }, onClose = { close() })
+            TopBar(t, dismissDrag, onSleep = { sleepSheet = true }, onSound = { soundSheet = true }, onPicker = { picker = true }, onEdit = { renaming = true }, onClose = { close() })
             AnimatedContent(panel == Panel.NONE, Modifier.weight(1f), transitionSpec = {
                 if (targetState) fadeIn(tween(220)) togetherWith fadeOut(tween(150))
                 else (slideInVertically(spring(dampingRatio = 0.86f, stiffness = 400f)) { it / 3 } + fadeIn()) togetherWith fadeOut(tween(150))
@@ -207,12 +212,13 @@ fun FullPlayer() {
         }
     }
     if (picker && t != null) PlaylistPicker(listOf(t.id)) { picker = false }
+    if (renaming && t != null) EditSongDialog(t) { renaming = false }
     if (sleepSheet) SleepSheet { sleepSheet = false }
     if (soundSheet) SoundSheet { soundSheet = false }
 }
 
 @Composable
-private fun TopBar(t: Track, drag: Modifier, onSleep: () -> Unit, onSound: () -> Unit, onPicker: () -> Unit, onClose: () -> Unit) {
+private fun TopBar(t: Track, drag: Modifier, onSleep: () -> Unit, onSound: () -> Unit, onPicker: () -> Unit, onEdit: () -> Unit, onClose: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     Column(drag.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -236,6 +242,10 @@ private fun TopBar(t: Track, drag: Modifier, onSleep: () -> Unit, onSound: () ->
                     DropdownMenuItem(
                         { Text(L("Add to Playlist…"), style = dm(15f), color = T.text) }, leadingIcon = { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null, tint = T.text) },
                         onClick = { menu = false; onPicker() },
+                    )
+                    DropdownMenuItem(
+                        { Text(L("Edit Name…"), style = dm(15f), color = T.text) }, leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = T.text) },
+                        onClick = { menu = false; onEdit() },
                     )
                     DropdownMenuItem(
                         { Text(L("Share File"), style = dm(15f), color = T.text) }, leadingIcon = { Icon(Icons.Rounded.Share, null, tint = T.text) },

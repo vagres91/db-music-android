@@ -543,3 +543,28 @@ fun TableHead() {
 }
 
 fun DrawScope.noop() {}
+
+// MARK: Edit a song's name (4.3.0)
+
+/** Name and artist as the app shows them. Opened from a song's menu and the player's … menu. */
+@Composable
+fun EditSongDialog(t: Track, onDismiss: () -> Unit) {
+    var title by remember { mutableStateOf(t.title) }
+    var artist by remember { mutableStateOf(t.artist) }
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = T.panel,
+        title = { Text(L("Edit Song"), style = dm(18f, W7), color = T.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Field(L("Song name"), L("Song name"), title, { title = it })
+                Field(L("Artist"), L("Artist"), artist, { artist = it })
+            }
+        },
+        confirmButton = {
+            TextButton({ Library.rename(t.id, title, artist); Haptics.success(); onDismiss() }, enabled = title.isNotBlank()) {
+                Text(L("Save"), style = dm(15f, W7), color = T.accent)
+            }
+        },
+        dismissButton = { TextButton(onDismiss) { Text(L("Cancel"), style = dm(15f, W6), color = T.muted) } },
+    )
+}

@@ -100,6 +100,9 @@ object Player {
     var showFull by mutableStateOf(false)
 
     val current: Track? get() = queue.getOrNull(index)?.track
+
+    /** A song was renamed (4.3.0): the queue shows the new name. */
+    fun renamed(t: Track) { queue = queue.map { if (it.track.id == t.id) it.copy(track = t) else it } }
     val upNext: List<QItem> get() = if (index in queue.indices) queue.subList(index + 1, queue.size) else emptyList()
 
     lateinit var exo: ExoPlayer; private set

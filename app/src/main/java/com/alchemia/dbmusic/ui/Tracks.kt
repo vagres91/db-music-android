@@ -123,6 +123,10 @@ fun TrackItem(track: Track, number: Int?, showArt: Boolean, onTap: () -> Unit, o
     var menu by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    // A song picked from search: the keyboard goes away (4.3.0).
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     fun favorite() {
         Library.toggleFavorite(track.id)
         Haptics.success()
@@ -143,7 +147,7 @@ fun TrackItem(track: Track, number: Int?, showArt: Boolean, onTap: () -> Unit, o
             SwipeAct(L("Playlist"), Icons.AutoMirrored.Rounded.PlaylistAdd, Color(0xFF8E8E93)) { picker = true },
         ),
     ) {
-        Box(Modifier.rowPress(onLongClick = { menu = true }) { Haptics.tap(); onTap() }.padding(start = 16.dp, end = 12.dp)) {
+        Box(Modifier.rowPress(onLongClick = { menu = true }) { Haptics.tap(); keyboard?.hide(); focus.clearFocus(); onTap() }.padding(start = 16.dp, end = 12.dp)) {
             TrackRow(track, number, showArt) { menu = true }
         }
     }
@@ -152,10 +156,12 @@ fun TrackItem(track: Track, number: Int?, showArt: Boolean, onTap: () -> Unit, o
         add(Action(L("Play Next"), Icons.Rounded.QueuePlayNext) { playNext() })
         add(Action(L("Add to Queue"), Icons.AutoMirrored.Rounded.PlaylistPlay) { queue() })
         add(Action(L("Add to Playlist…"), Icons.AutoMirrored.Rounded.PlaylistAdd) { picker = true })
+        add(Action(L("Edit Name…"), Icons.Rounded.Edit) { renaming = true })
         if (onRemove != null) add(Action(L("Remove from Playlist"), Icons.Rounded.RemoveCircleOutline, destructive = true) { onRemove() })
         add(Action(L("Delete from phone"), Icons.Rounded.Delete, destructive = true) { confirmDelete = true })
     }) { menu = false }
     if (picker) PlaylistPicker(listOf(track.id)) { picker = false }
+    if (renaming) EditSongDialog(track) { renaming = false }
     if (confirmDelete) Confirm(L("Delete “%s” from this phone?").format(track.title), null, L("Delete"), { confirmDelete = false }) { Library.delete(track) }
 }
 

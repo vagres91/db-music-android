@@ -79,6 +79,7 @@ object Library {
         playlists = readArray("playlists.json")?.objects()?.map { Playlist.fromJson(it) } ?: emptyList()
         loadStats()
         favorites = readArray("favorites.json")?.strings()?.toSet() ?: emptySet()
+        readObject("edits.json")?.let { o -> edits = o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { e -> e.optString("title") to e.optString("artist") } } }
         Env.scope.launch { refresh() }
     }
 
@@ -187,7 +188,7 @@ object Library {
                     if (!reread && o != null && o.size == f.size && o.mtime == f.mtime && o.uri == f.uri) o
                     else {
                         changed = true
-                        val t = readMeta(f)
+                        val t = edited(readMeta(f))
                         if (o != null) t.copy(added = o.added) else t
                     }
                 }
@@ -455,6 +456,37 @@ object Library {
             if (left.isNotEmpty()) say(L("Couldn't delete it"))
             finish(emptyList())
         }
+    }
+
+    // MARK: Song names (4.3.0)
+
+    /** Names you changed in the app, by song id: title to artist ("" = the file's own). The file is not touched. */
+    private var edits: Map<String, Pair<String, String>> = emptyMap()
+
+    private fun edited(t: Track): Track {
+        val (n, a) = edits[t.id] ?: return t
+        return t.copy(title = n.ifEmpty { t.title }, artist = a.ifEmpty { t.artist })
+    }
+
+    /** Changes the song's name (and artist) as the app shows it everywhere. */
+    fun rename(id: String, title: String, artist: String) {
+        val t = byID[id] ?: return
+        val n = title.trim(); val a = artist.trim()
+        if (n.isEmpty()) return
+        edits = edits + (id to (n to a))
+        write("edits.json", JSONObject().apply { edits.forEach { (k, v) -> put(k, JSONObject().put("title", v.first).put("artist", v.second)) } })
+        val nt = t.copy(title = n, artist = a.ifEmpty { t.artist })
+        applyTracks(tracks.map { if (it.id == id) nt else it })
+        write("library.json", JSONArray(tracks.map { it.toJson() }))
+        Player.renamed(nt)
+        say(L("Renamed"))
+    }
+
+    /** Listening numbers for one song, phone and computer together (for Made for today). */
+    fun stat(id: String): SongStat {
+        var st = own[id] ?: SongStat()
+        for ((rid, pid) in pcToPhone) if (pid == id) pcStats[rid]?.stat?.let { st = st + it }
+        return st
     }
 
     private fun forget(ids: Set<String>) {

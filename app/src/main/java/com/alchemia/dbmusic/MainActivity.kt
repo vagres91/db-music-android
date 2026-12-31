@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
             Route.WebSearch -> WebSearchScreen()
             Route.Duplicates -> DuplicatesScreen()
             Route.Profile -> ProfileScreen()
+            is Route.MoodMix -> MoodMixScreen(r.id)
             Route.Settings -> SettingsScreen()
             Route.Sound -> SoundScreen()
             Route.Sleep -> SleepScreen()

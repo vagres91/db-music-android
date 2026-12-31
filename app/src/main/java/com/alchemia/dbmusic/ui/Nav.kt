@@ -22,6 +22,7 @@ sealed interface Route {
     data object WebSearch : Route
     data object Duplicates : Route
     data object Profile : Route
+    data class MoodMix(val id: String) : Route
     data object Settings : Route
     data object Sound : Route
     data object Sleep : Route

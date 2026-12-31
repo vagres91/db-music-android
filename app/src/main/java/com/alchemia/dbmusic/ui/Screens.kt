@@ -52,6 +52,7 @@ fun HomeScreen() {
         L(if (h < 6) "Good night" else if (h < 12) "Good morning" else if (h < 18) "Good afternoon" else "Good evening")
     }
     val tracks = Library.tracks
+    val mixes = todayMixes()
     val listState = rememberLazyListState()
     Box(Modifier.fillMaxSize()) {
         PageTint()
@@ -88,6 +89,14 @@ fun HomeScreen() {
                 else {
                     val plays = Library.plays
                     val played = tracks.filter { (plays[it.id] ?: 0) > 0 }.sortedByDescending { plays[it.id] ?: 0 }
+                    // Made for today (4.3.0): mood lists from your songs, new every day.
+                    if (mixes.isNotEmpty()) item {
+                        HomeSection(L("Made for today"), null) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(horizontal = 16.dp)) {
+                                items(mixes, key = { it.id }) { m -> Box(Modifier.width(140.dp).press(0.95f) { Nav.push(Route.MoodMix(m.id)) }) { MoodCard(m) } }
+                            }
+                        }
+                    }
                     if (played.isNotEmpty()) item { HomeSection(L("Jump back in"), null) { CardRow(played.take(10)) } }
                     item { HomeSection(L("Recently added"), null) { CardRow(tracks.sortedByDescending { it.added }.take(12)) } }
                     item {
