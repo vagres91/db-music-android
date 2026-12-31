@@ -107,6 +107,10 @@ object Player {
 
     lateinit var exo: ExoPlayer; private set
     private var original = listOf<Track>()
+    /** The list was the whole library: shuffle then also takes in songs imported since (4.3.1). */
+    private var allSongs = false
+    /** Goes up each time shuffle changes the order, so Up Next is drawn again from the top (4.3.1). */
+    var order by mutableIntStateOf(0); private set
     private var loadedId: String? = null
     private var remoteSongID: String? = null
     private var counted = false
@@ -167,6 +171,7 @@ object Player {
             return
         }
         original = list
+        allSongs = list.map { it.id }.toSet() == Library.tracks.map { it.id }.toSet()
         shuffle = shuffled ?: shuffle
         if (shuffle) {
             val rest = list.map { QItem(it) }.toMutableList()
@@ -305,6 +310,13 @@ object Player {
         shuffle = !shuffle
         if (index in queue.indices) {
             if (shuffle) {
+                // Songs imported while playing the whole library join the mix too.
+                if (allSongs) {
+                    val have = original.map { it.id }.toSet()
+                    val fresh = Library.tracks.filter { it.id !in have }
+                    original = original + fresh
+                    queue = queue + fresh.map { QItem(it) }
+                }
                 val rest = queue.toMutableList()
                 val cur = rest.removeAt(index)
                 rest.shuffle()
@@ -317,6 +329,7 @@ object Player {
                 if (i >= 0) { queue = items; index = i }
             }
         }
+        order++
         saveState()
     }
 
@@ -336,12 +349,16 @@ object Player {
     fun playNext(tracks: List<Track>) {
         if (current == null) { play(tracks, 0, false); return }
         queue = queue.toMutableList().apply { addAll(index + 1, tracks.map { QItem(it) }) }
+        // 4.3.1: also part of the list, so shuffle mixes them in and shuffle off keeps them.
+        val at = original.indexOfFirst { it.id == current?.id }
+        original = if (at >= 0) original.toMutableList().apply { addAll(at + 1, tracks) } else original + tracks
         saveState()
     }
 
     fun addToQueue(tracks: List<Track>) {
         if (current == null) { play(tracks, 0, false); return }
         queue = queue + tracks.map { QItem(it) }
+        original = original + tracks
         saveState()
     }
 
@@ -584,6 +601,7 @@ object Player {
             .putInt("q.index", index)
             .putFloat("q.time", Clock.time.toFloat())
             .putBoolean("q.shuffle", shuffle)
+            .putBoolean("q.all", allSongs)
             .putInt("q.repeat", repeatMode.ordinal)
             .apply()
     }
@@ -596,6 +614,7 @@ object Player {
         repeatMode = RepeatMode.entries.getOrElse(p.getInt("q.repeat", 0)) { RepeatMode.OFF }
         queue = ids("q.ids").mapNotNull { Library.track(it) }.map { QItem(it) }
         original = ids("q.orig").mapNotNull { Library.track(it) }
+        allSongs = p.getBoolean("q.all", false)
         if (queue.isEmpty()) return
         index = queue.indexOfFirst { it.track.id == cur }.takeIf { it >= 0 } ?: p.getInt("q.index", 0).coerceIn(0, queue.size - 1)
         load(autoplay = false, start = if (current?.id == cur) p.getFloat("q.time", 0f).toDouble() else 0.0)

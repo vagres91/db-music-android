@@ -536,7 +536,10 @@ fun QueuePanel() {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(L("Nothing up next"), style = dm(15f), color = T.fg.copy(alpha = 0.5f)) }
             return
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp)) {
+        // Shuffle on or off: back to the top, so the new order shows (4.3.1).
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(Player.order) { listState.scrollToItem(0) }
+        LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 12.dp)) {
             itemsIndexed(up, key = { _, q -> q.id }) { i, item ->
                 var menu by remember { mutableStateOf(false) }
                 val dragging = dragIndex == i

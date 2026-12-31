@@ -1,7 +1,4 @@
-## DB Music 4.3.0
+## DB Music 4.3.1
 
-- **Made for today:** Home has mood lists made from your own songs: Daily Mix, Chill, Energy, Melancholy, Love, Late Night, Throwback and Fresh Finds. They change every day. The + button at the top keeps one in your Playlists.
-- **Edit a song's name:** Edit Name… in a song's menu and in the player's … menu (name and artist; the file itself is not changed).
-- **Sync with the computer:** as soon as the phone connects, it gets the computer's songs it doesn't have and sends the ones the computer doesn't have. Turn it off in Settings → Sync songs with the computer.
-- **Fix:** opening a song from search puts the keyboard away.
-- Soulseek on the phone (Settings → Downloads) works without the computer, as before.
+- **Shuffle:** songs you added later (Play Next, Add to Queue, or new in the library while playing all songs) are now part of the mix, and Up Next jumps to the top so the new order shows. Turning shuffle off keeps them too.
+- **Home:** the strip behind the status bar is a plain solid colour while you scroll.

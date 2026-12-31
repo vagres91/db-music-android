@@ -110,7 +110,7 @@ private fun HidingBarPage(
     // At the top of the page the bar has no background, like the iPhone bars.
     // derivedStateOf: only the change matters, not every scrolled pixel.
     val top by remember { derivedStateOf { atTop() } }
-    val fill by animateFloatAsState(if (top) 0f else 0.96f, tween(200), label = "barFill")
+    val fill by animateFloatAsState(if (top) 0f else 1f, tween(200), label = "barFill")
     val barDp = if (barH == 0) 48.dp else with(density) { barH.toDp() }
 
     Box(Modifier.fillMaxSize().nestedScroll(watch)) {
