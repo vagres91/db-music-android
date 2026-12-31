@@ -176,7 +176,8 @@ fun FullPlayer() {
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(t.title, style = dm(17f, W7), color = T.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(t.artist, style = dm(15f), color = T.fg.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(t.artist, style = dm(15f), color = T.fg.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.press(scale = 0.95f) { Haptics.tap(); openArtist(t.artist) })
                         }
                     }
                     val pager = rememberPagerState(pages.indexOf(panel).coerceAtLeast(0)) { pages.size }
@@ -254,6 +255,14 @@ fun shareTrack(ctx: Context, t: Track) {
     } catch (e: Exception) { Library.say(L("Can't share this file")) }
 }
 
+/** Artist name tapped: close the big player and open that artist's page with all their songs on the open tab. */
+private fun openArtist(name: String) {
+    if (name.isEmpty() || Library.artists.none { it.name == name }) return
+    Player.showFull = false
+    val r = Route.ArtistDetail(name)
+    if (Nav.stack.lastOrNull() != r) Nav.push(r)
+}
+
 @Composable
 private fun TitleRow(t: Track, drag: Modifier) {
     Row(drag.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -262,7 +271,8 @@ private fun TitleRow(t: Track, drag: Modifier) {
         }, label = "title") { _ ->
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(t.title, style = dm(22f, W7), color = T.fg, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.basicMarquee())
-                Text(t.artist, style = dm(19f), color = T.fg.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(t.artist, style = dm(19f), color = T.fg.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.press(scale = 0.95f) { Haptics.tap(); openArtist(t.artist) })
             }
         }
         Spacer(Modifier.width(12.dp))
