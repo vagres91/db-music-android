@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
  * The top bar of DotBase for iPhone 4.3, in DB Music: it stays at the top of the page, slides away
  * while you scroll down and comes back as soon as you scroll up (or reach the top). Same rules as
  * DotBase's topbar.js: short pages and the top of a page always show it, and a move of more than
- * 6 dp either way decides. The strip behind the status bar stays.
+ * 6 dp either way decides. The strip behind the status bar is see-through.
  */
 
 /** A page whose list is a LazyColumn. */
@@ -121,6 +121,6 @@ private fun HidingBarPage(
                 .graphicsLayer { translationY = -(1f - shown) * size.height; alpha = shown }
                 .background(T.bg.copy(alpha = fill)),
         ) { bar() }
-        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(T.bg.copy(alpha = fill)))
+        // 4.3.2: the strip behind the status bar stays see-through; the page scrolls on under it.
     }
 }
