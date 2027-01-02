@@ -1,3 +1,3 @@
-## DB Music 4.3.3
+## DB Music 4.3.4
 
-- **Top bar:** works like DotBase for iPhone: it sits above the page instead of over it, so nothing shows above it or gets cut under it. Scrolling down folds it away and the page moves up to the status bar; scrolling up brings it back. No band, no background of its own.
+- **Playing on the computer:** Up Next keeps your list when the music moves to the computer, and follows along as the computer goes from song to song. Picking a list while the computer plays shows that list too.

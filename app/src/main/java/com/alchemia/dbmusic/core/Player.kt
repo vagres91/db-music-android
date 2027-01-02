@@ -167,7 +167,12 @@ object Player {
         val s = start.coerceIn(0, list.size - 1)
         if (remoteDevice != null) {
             // Like Spotify Connect: picking a song while the computer is playing plays it there.
-            Env.scope.launch { ComputerLink.playOnComputer(list.drop(s) + list.take(s), 0.0) }
+            val order = list.drop(s) + list.take(s)
+            // 4.3.4: Up Next shows the list the computer now plays.
+            original = list
+            queue = order.map { QItem(it) }
+            index = 0
+            Env.scope.launch { ComputerLink.playOnComputer(order, 0.0) }
             return
         }
         original = list
@@ -446,8 +451,17 @@ object Player {
             remoteSongID = track.id
             exo.stop()
             loadedId = null
-            queue = listOf(QItem(track))
-            index = 0
+            // 4.3.4: keep the list that went to the computer; just move to the song it plays now.
+            // Only a song that isn't in it starts a list of its own.
+            fun key(t: Track) = t.title.lowercase() + "\u0001" + t.artist.lowercase()
+            val i = queue.indexOfFirst { it.track.id == track.id }.takeIf { it >= 0 }
+                ?: queue.indexOfFirst { key(it.track) == key(track) }.takeIf { it >= 0 }
+            if (i != null) {
+                index = i
+            } else {
+                queue = listOf(QItem(track))
+                index = 0
+            }
             lyrics = null
             val id = track.id
             lyricsJob?.cancel()
